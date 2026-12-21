@@ -203,9 +203,24 @@ test("Given the collapsed mobile drawer, When its buttons are activated, Then ta
   await page.goto("/")
   await openCurrentResults(page, true)
   const handle = page.getByTestId("food-map-drawer-handle")
+  // A retargeted transition replaces the running one, so wait until none remain.
+  const settleSheet = () =>
+    expect
+      .poll(() =>
+        handle.evaluate(
+          (element) =>
+            element
+              .closest("section[aria-label='건강식 검색 결과']")
+              ?.parentElement?.getAnimations().length,
+        ),
+      )
+      .toBe(0)
   const close = page.getByRole("button", { name: "검색 결과 접기", exact: true })
   await close.click()
   const open = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
+  await expect(handle).toHaveAttribute("data-expanded", "false")
+  // Measure the collapsed stop only after the collapse transition has settled.
+  await settleSheet()
   await expect(open).toBeInViewport()
   await expect(handle.locator("span[aria-hidden='true']")).toHaveCount(0)
   const collapsedY = await handle.evaluate((element) => element.getBoundingClientRect().y)
@@ -217,10 +232,7 @@ test("Given the collapsed mobile drawer, When its buttons are activated, Then ta
   await expect
     .poll(() => handle.evaluate((element) => element.getBoundingClientRect().y))
     .toBeLessThan(collapsedY - 50)
-  await handle.evaluate(async (element) => {
-    const stack = element.closest("section[aria-label='건강식 검색 결과']")?.parentElement
-    await Promise.all(stack?.getAnimations().map((animation) => animation.finished) ?? [])
-  })
+  await settleSheet()
   await expanded.focus()
   await page.keyboard.press("Enter")
 

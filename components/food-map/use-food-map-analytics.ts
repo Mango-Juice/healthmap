@@ -8,11 +8,7 @@ import type { DiscoveryFilter } from "../../lib/discovery/menu-selection"
 import { normalizeDiscoveryQuery } from "../../lib/domain/discovery"
 
 export type DiscoveryLocationOutcome =
-  | "resolved"
-  | "denied"
-  | "unavailable"
-  | "timeout"
-  | "unsupported"
+  "resolved" | "denied" | "unavailable" | "timeout" | "unsupported"
 
 const resultCountBucket = (count: number): "0" | "1_5" | "6_20" | "21_plus" => {
   if (count === 0) return "0"
