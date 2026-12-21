@@ -42,31 +42,31 @@ An explicit location request that fails shows a brief, polite failure notice. In
 
 ### Palette
 
-| Role | Token | Value | Usage |
-| --- | --- | --- | --- |
-| Canvas/oat | `--hm-canvas` | `#f4f0e7` | Page and map surround |
-| Map/paper | `--hm-map` | `#ebe8dc` | Map field |
-| Surface/ceramic | `--hm-surface` | `#fffdf8` | Cards, pane, sheet |
-| Surface/subtle | `--hm-surface-subtle` | `#f8f5ed` | Quiet controls and skeleton |
-| Ink/primary | `--hm-ink` | `#17231c` | Headings and body |
-| Ink/secondary | `--hm-ink-muted` | `#536159` | Metadata and helper text |
-| Border/default | `--hm-border` | `#d7d2c6` | Surface boundaries |
-| Border/strong | `--hm-border-strong` | `#aba497` | Active utility outlines |
-| Botanical/950 | `--hm-green-950` | `#0d3425` | High-emphasis text and active press |
-| Botanical/900 | `--hm-green-900` | `#17231c` | Recovery and result headings, preserving the canvas ink tone |
-| Botanical/800 | `--hm-green-800` | `#18563b` | Primary actions and selected filter |
-| Botanical/700 | `--hm-green-700` | `#2b6048` | Brighter selected mixed-category marker |
-| Botanical/600 | `--hm-green-600` | `#2f7651` | Hover and secondary emphasis |
-| Botanical/300 | `--hm-green-300` | `#98bba5` | Disabled botanical marks |
-| Botanical/100 | `--hm-green-100` | `#e1ece3` | Focus-adjacent and selected wash |
-| Grain/700 | `--hm-grain-700` | `#a8542f` | Mixed-grain marker and category emphasis |
-| Grain/500 | `--hm-grain-500` | `#c66a3a` | Brighter selected mixed-grain marker |
-| Grain/100 | `--hm-grain-100` | `#f8e6d8` | Mixed-grain chip and media fallback wash |
-| Focus/accent | `--hm-blue` | `#26699c` | Focus ring and secondary accent |
-| Status/error | `--hm-error` | `#b53a2f` | Error border, icon, action |
-| Status/error wash | `--hm-error-wash` | `#fff0ec` | Error background |
-| Status/info | `--hm-info` | `#225f86` | Informational alert |
-| Status/info wash | `--hm-info-wash` | `#eaf4fa` | Informational background |
+| Role              | Token                 | Value     | Usage                                                        |
+| ----------------- | --------------------- | --------- | ------------------------------------------------------------ |
+| Canvas/oat        | `--hm-canvas`         | `#f4f0e7` | Page and map surround                                        |
+| Map/paper         | `--hm-map`            | `#ebe8dc` | Map field                                                    |
+| Surface/ceramic   | `--hm-surface`        | `#fffdf8` | Cards, pane, sheet                                           |
+| Surface/subtle    | `--hm-surface-subtle` | `#f8f5ed` | Quiet controls and skeleton                                  |
+| Ink/primary       | `--hm-ink`            | `#17231c` | Headings and body                                            |
+| Ink/secondary     | `--hm-ink-muted`      | `#536159` | Metadata and helper text                                     |
+| Border/default    | `--hm-border`         | `#d7d2c6` | Surface boundaries                                           |
+| Border/strong     | `--hm-border-strong`  | `#aba497` | Active utility outlines                                      |
+| Botanical/950     | `--hm-green-950`      | `#0d3425` | High-emphasis text and active press                          |
+| Botanical/900     | `--hm-green-900`      | `#17231c` | Recovery and result headings, preserving the canvas ink tone |
+| Botanical/800     | `--hm-green-800`      | `#18563b` | Primary actions and selected filter                          |
+| Botanical/700     | `--hm-green-700`      | `#2b6048` | Brighter selected mixed-category marker                      |
+| Botanical/600     | `--hm-green-600`      | `#2f7651` | Hover and secondary emphasis                                 |
+| Botanical/300     | `--hm-green-300`      | `#98bba5` | Disabled botanical marks                                     |
+| Botanical/100     | `--hm-green-100`      | `#e1ece3` | Focus-adjacent and selected wash                             |
+| Grain/700         | `--hm-grain-700`      | `#a8542f` | Mixed-grain marker and category emphasis                     |
+| Grain/500         | `--hm-grain-500`      | `#c66a3a` | Brighter selected mixed-grain marker                         |
+| Grain/100         | `--hm-grain-100`      | `#f8e6d8` | Mixed-grain chip and media fallback wash                     |
+| Focus/accent      | `--hm-blue`           | `#26699c` | Focus ring and secondary accent                              |
+| Status/error      | `--hm-error`          | `#b53a2f` | Error border, icon, action                                   |
+| Status/error wash | `--hm-error-wash`     | `#fff0ec` | Error background                                             |
+| Status/info       | `--hm-info`           | `#225f86` | Informational alert                                          |
+| Status/info wash  | `--hm-info-wash`      | `#eaf4fa` | Informational background                                     |
 
 ### Color rules
 
@@ -86,27 +86,27 @@ An explicit location request that fails shows a brief, polite failure notice. In
 
 ### Scale
 
-| Role | Token | Size | Weight | Line height | Letter spacing | Usage |
-| --- | --- | --- | --- | --- | --- | --- |
-| Display | `--hm-type-display` / `--hm-type-display-compact` | `32px` / `28px` | 700 | `42px` / `36px` | `0` | Editorial trust-page title |
-| Title | `--hm-type-title` | `24px` | 700 | `32px` | `0` | Showcase/product title |
-| Heading | `--hm-type-heading` | `20px` | 700 | `28px` | Sheet and pane title |
-| Subheading | `--hm-type-subheading` | `16px` | 700 | `24px` | Group heading |
-| Body | `--hm-type-body` | `16px` | 400 | `24px` | Primary content |
-| Label | `--hm-type-label` | `14px` | 600 | `20px` | Buttons, tags, filters |
-| Caption | `--hm-type-caption` | `13px` | 500 | `20px` | Metadata and state names |
+| Role       | Token                                             | Size            | Weight | Line height     | Letter spacing           | Usage                      |
+| ---------- | ------------------------------------------------- | --------------- | ------ | --------------- | ------------------------ | -------------------------- |
+| Display    | `--hm-type-display` / `--hm-type-display-compact` | `32px` / `28px` | 700    | `42px` / `36px` | `0`                      | Editorial trust-page title |
+| Title      | `--hm-type-title`                                 | `24px`          | 700    | `32px`          | `0`                      | Showcase/product title     |
+| Heading    | `--hm-type-heading`                               | `20px`          | 700    | `28px`          | Sheet and pane title     |
+| Subheading | `--hm-type-subheading`                            | `16px`          | 700    | `24px`          | Group heading            |
+| Body       | `--hm-type-body`                                  | `16px`          | 400    | `24px`          | Primary content          |
+| Label      | `--hm-type-label`                                 | `14px`          | 600    | `20px`          | Buttons, tags, filters   |
+| Caption    | `--hm-type-caption`                               | `13px`          | 500    | `20px`          | Metadata and state names |
 
 ### Semantic weight and leading tokens
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-weight-label` | `600` | Filter and compact state labels |
-| `--hm-weight-action` | `700` | Action-button labels requiring stronger affordance than passive labels |
-| `--hm-weight-emphasis` | `700` | Titles, kickers, and section emphasis |
-| `--hm-leading-tight` / `--hm-leading-body` | `20px` / `24px` | Caption/label and body/subheading leading |
-| `--hm-leading-heading` / `--hm-leading-title` | `28px` / `32px` | Heading and title leading |
-| `--hm-leading-display` / `--hm-leading-display-compact` | `42px` / `36px` | Editorial display title leading |
-| `--hm-leading-relaxed` | `28px` | Long-form Korean body copy |
+| Token                                                   | Value           | Usage                                                                  |
+| ------------------------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `--hm-weight-label`                                     | `600`           | Filter and compact state labels                                        |
+| `--hm-weight-action`                                    | `700`           | Action-button labels requiring stronger affordance than passive labels |
+| `--hm-weight-emphasis`                                  | `700`           | Titles, kickers, and section emphasis                                  |
+| `--hm-leading-tight` / `--hm-leading-body`              | `20px` / `24px` | Caption/label and body/subheading leading                              |
+| `--hm-leading-heading` / `--hm-leading-title`           | `28px` / `32px` | Heading and title leading                                              |
+| `--hm-leading-display` / `--hm-leading-display-compact` | `42px` / `36px` | Editorial display title leading                                        |
+| `--hm-leading-relaxed`                                  | `28px`          | Long-form Korean body copy                                             |
 
 ### Typography rules
 
@@ -122,52 +122,52 @@ An explicit location request that fails shows a brief, polite failure notice. In
 
 All intentional space derives from 4px.
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-space-1` | `4px` | Icon optical adjustment |
-| `--hm-space-2` | `8px` | Icon-label and compact cluster |
-| `--hm-space-3` | `12px` | Control inset and small gap |
-| `--hm-space-4` | `16px` | Mobile gutter and card padding |
-| `--hm-space-6` | `24px` | Section and pane padding |
-| `--hm-space-8` | `32px` | Showcase group separation |
-| `--hm-space-10` | `40px` | Wide shell gutter |
+| Token           | Value  | Usage                          |
+| --------------- | ------ | ------------------------------ |
+| `--hm-space-1`  | `4px`  | Icon optical adjustment        |
+| `--hm-space-2`  | `8px`  | Icon-label and compact cluster |
+| `--hm-space-3`  | `12px` | Control inset and small gap    |
+| `--hm-space-4`  | `16px` | Mobile gutter and card padding |
+| `--hm-space-6`  | `24px` | Section and pane padding       |
+| `--hm-space-8`  | `32px` | Showcase group separation      |
+| `--hm-space-10` | `40px` | Wide shell gutter              |
 | `--hm-space-12` | `48px` | Major state section separation |
 
 ### Geometry and layers
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-radius-control` | `999px` | Filter and action pills only |
-| `--hm-radius-card` | `16px` | Result cards and compact state surfaces |
-| `--hm-radius-panel` | `24px` | Mobile sheets and selected-place card |
-| `--hm-border-width` | `1px` | Standard component and surface border |
-| `--hm-border-accent` | `4px` | Editorial leading rule and informational accent |
-| `--hm-control-min` | `44px` | Minimum interactive block/inline target |
-| `--hm-focus-ring` | `3px` | Keyboard focus ring |
-| `--hm-icon-sm` | `16px` | Inline metadata icon |
-| `--hm-icon-md` | `20px` | Button and filter icon |
-| `--hm-icon-lg` | `24px` | Icon-only control glyph |
-| `--hm-pane-wide` | `352px` | Desktop discovery pane |
-| `--hm-content-max` | `1180px` | Showcase documentation measure |
-| `--hm-detail-menu-copy-min` | `120px` | Readable menu-copy floor beside secondary actions |
-| `--hm-detail-evidence-max` | `160px` | Maximum wrapped secondary-action measure |
-| `--hm-sheet-block-min` | `272px` | Mobile detail sheet floor |
-| `--hm-state-column-min` / `--hm-feedback-column-min` | `152px` / `260px` | Responsive showcase grids |
-| `--hm-skeleton-block` / `--hm-empty-block` | `132px` / `220px` | Stable feedback-state heights |
-| `--hm-empty-glyph` | `48px` | Empty-state illustration frame |
-| `--hm-skeleton-line-wide` / `--hm-skeleton-line-mid` / `--hm-skeleton-action-wide` | `240px` / `160px` / `200px` | Loading-placeholder measures |
-| `--hm-viewport-block` | `100dvb` | Minimum showcase viewport block size |
-| `--hm-visually-hidden-size` | `1px` | Screen-reader-only clipping frame |
-| `--hm-copy-measure` / `--hm-empty-copy-measure` | `62ch` / `30ch` | Introductory and empty-state reading measures |
-| `--hm-sheet-max` | `52%` | Mobile detail-sheet maximum block share |
-| `--hm-food-map-sheet-peek` / `--hm-food-map-sheet-expanded` | `var(--hm-space-12)` / `72%` | Discovery drawer collapsed reveal and expanded workspace share below 900px |
-| `--hm-food-map-sheet-offset` | `calc( min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6))) - var(--hm-food-map-sheet-peek) )` | Default collapsed drawer transform before pointer interaction |
-| `--hm-food-map-place-preview` | `264px` | Compact selected-place preview, capped at 45% of the viewport; full menus open only on request |
-| `--hm-search-text-scale` | `0.875` | Scaled search input geometry that retains a 16px rendered text size |
-| `--hm-skeleton-line-short` | `65%` | Short loading line proportion |
-| `--hm-layer-map` | `0` | Map field |
-| `--hm-layer-controls` | `10` | Map controls and filters |
-| `--hm-layer-detail` | `20` | Sheet/pane |
+| Token                                                                              | Value                                                                                                            | Usage                                                                                          |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--hm-radius-control`                                                              | `999px`                                                                                                          | Filter and action pills only                                                                   |
+| `--hm-radius-card`                                                                 | `16px`                                                                                                           | Result cards and compact state surfaces                                                        |
+| `--hm-radius-panel`                                                                | `24px`                                                                                                           | Mobile sheets and selected-place card                                                          |
+| `--hm-border-width`                                                                | `1px`                                                                                                            | Standard component and surface border                                                          |
+| `--hm-border-accent`                                                               | `4px`                                                                                                            | Editorial leading rule and informational accent                                                |
+| `--hm-control-min`                                                                 | `44px`                                                                                                           | Minimum interactive block/inline target                                                        |
+| `--hm-focus-ring`                                                                  | `3px`                                                                                                            | Keyboard focus ring                                                                            |
+| `--hm-icon-sm`                                                                     | `16px`                                                                                                           | Inline metadata icon                                                                           |
+| `--hm-icon-md`                                                                     | `20px`                                                                                                           | Button and filter icon                                                                         |
+| `--hm-icon-lg`                                                                     | `24px`                                                                                                           | Icon-only control glyph                                                                        |
+| `--hm-pane-wide`                                                                   | `352px`                                                                                                          | Desktop discovery pane                                                                         |
+| `--hm-content-max`                                                                 | `1180px`                                                                                                         | Showcase documentation measure                                                                 |
+| `--hm-detail-menu-copy-min`                                                        | `120px`                                                                                                          | Readable menu-copy floor beside secondary actions                                              |
+| `--hm-detail-evidence-max`                                                         | `160px`                                                                                                          | Maximum wrapped secondary-action measure                                                       |
+| `--hm-sheet-block-min`                                                             | `272px`                                                                                                          | Mobile detail sheet floor                                                                      |
+| `--hm-state-column-min` / `--hm-feedback-column-min`                               | `152px` / `260px`                                                                                                | Responsive showcase grids                                                                      |
+| `--hm-skeleton-block` / `--hm-empty-block`                                         | `132px` / `220px`                                                                                                | Stable feedback-state heights                                                                  |
+| `--hm-empty-glyph`                                                                 | `48px`                                                                                                           | Empty-state illustration frame                                                                 |
+| `--hm-skeleton-line-wide` / `--hm-skeleton-line-mid` / `--hm-skeleton-action-wide` | `240px` / `160px` / `200px`                                                                                      | Loading-placeholder measures                                                                   |
+| `--hm-viewport-block`                                                              | `100dvb`                                                                                                         | Minimum showcase viewport block size                                                           |
+| `--hm-visually-hidden-size`                                                        | `1px`                                                                                                            | Screen-reader-only clipping frame                                                              |
+| `--hm-copy-measure` / `--hm-empty-copy-measure`                                    | `62ch` / `30ch`                                                                                                  | Introductory and empty-state reading measures                                                  |
+| `--hm-sheet-max`                                                                   | `52%`                                                                                                            | Mobile detail-sheet maximum block share                                                        |
+| `--hm-food-map-sheet-peek` / `--hm-food-map-sheet-expanded`                        | `var(--hm-space-12)` / `72%`                                                                                     | Discovery drawer collapsed reveal and expanded workspace share below 900px                     |
+| `--hm-food-map-sheet-offset`                                                       | `calc( min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6))) - var(--hm-food-map-sheet-peek) )` | Default collapsed drawer transform before pointer interaction                                  |
+| `--hm-food-map-place-preview`                                                      | `264px`                                                                                                          | Compact selected-place preview, capped at 45% of the viewport; full menus open only on request |
+| `--hm-search-text-scale`                                                           | `0.875`                                                                                                          | Scaled search input geometry that retains a 16px rendered text size                            |
+| `--hm-skeleton-line-short`                                                         | `65%`                                                                                                            | Short loading line proportion                                                                  |
+| `--hm-layer-map`                                                                   | `0`                                                                                                              | Map field                                                                                      |
+| `--hm-layer-controls`                                                              | `10`                                                                                                             | Map controls and filters                                                                       |
+| `--hm-layer-detail`                                                                | `20`                                                                                                             | Sheet/pane                                                                                     |
 
 ### Map-shell grammar and scroll ownership
 
@@ -340,25 +340,25 @@ Loading, search, list, pagination, and detail requests show concise Korean statu
 
 ## 6. Motion & Interaction
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-motion-press` | `120ms` | Press compression |
-| `--hm-motion-micro` | `180ms` | Hover, focus-adjacent tone |
-| `--hm-motion-standard` | `240ms` | Sheet/pane and state change |
-| `--hm-motion-spinner` / `--hm-motion-skeleton` | `800ms` / `1200ms` | Continuous loading feedback only |
-| `--hm-motion-reduced` | `0.01ms` | Reduced-motion substitution |
-| `--hm-press-offset` | `1px` | Pressed-control spatial feedback |
-| `--hm-spinner-turn` | `360deg` | One complete loading-spinner rotation |
-| `--hm-ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Enter and direct manipulation release |
-| `--hm-ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | Tone and opacity transitions |
+| Token                                          | Value                            | Usage                                 |
+| ---------------------------------------------- | -------------------------------- | ------------------------------------- |
+| `--hm-motion-press`                            | `120ms`                          | Press compression                     |
+| `--hm-motion-micro`                            | `180ms`                          | Hover, focus-adjacent tone            |
+| `--hm-motion-standard`                         | `240ms`                          | Sheet/pane and state change           |
+| `--hm-motion-spinner` / `--hm-motion-skeleton` | `800ms` / `1200ms`               | Continuous loading feedback only      |
+| `--hm-motion-reduced`                          | `0.01ms`                         | Reduced-motion substitution           |
+| `--hm-press-offset`                            | `1px`                            | Pressed-control spatial feedback      |
+| `--hm-spinner-turn`                            | `360deg`                         | One complete loading-spinner rotation |
+| `--hm-ease-out`                                | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Enter and direct manipulation release |
+| `--hm-ease-standard`                           | `cubic-bezier(0.4, 0, 0.2, 1)`   | Tone and opacity transitions          |
 
 ### State rendering tokens
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-disabled-opacity` | `0.52` | Disabled native controls |
-| `--hm-skeleton-opacity-low` / `--hm-skeleton-opacity-high` | `0.48` / `0.9` | Loading pulse endpoints |
-| `--hm-active-brightness` | `0.86` | Pressed action tone without geometry change |
+| Token                                                      | Value          | Usage                                       |
+| ---------------------------------------------------------- | -------------- | ------------------------------------------- |
+| `--hm-disabled-opacity`                                    | `0.52`         | Disabled native controls                    |
+| `--hm-skeleton-opacity-low` / `--hm-skeleton-opacity-high` | `0.48` / `0.9` | Loading pulse endpoints                     |
+| `--hm-active-brightness`                                   | `0.86`         | Pressed action tone without geometry change |
 
 - Motion communicates cause and state. No decoration-only entrance, shimmer travel, bounce, parallax, or hover on noninteractive content.
 - Only `transform`, `opacity`, and `filter` animate. Layout dimensions remain stable.
@@ -370,10 +370,10 @@ Loading, search, list, pagination, and detail requests show concise Korean statu
 
 ### Strategy: mixed tonal shift + restrained layered shadows
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--hm-shadow-control` | `0 1px 2px rgba(13, 52, 37, 0.08), 0 4px 12px rgba(13, 52, 37, 0.06)` | Floating filter/control |
-| `--hm-shadow-detail` | `0 1px 1px rgba(13, 52, 37, 0.10), 0 12px 32px rgba(13, 52, 37, 0.12)` | Sheet and pane |
+| Token                 | Value                                                                  | Usage                   |
+| --------------------- | ---------------------------------------------------------------------- | ----------------------- |
+| `--hm-shadow-control` | `0 1px 2px rgba(13, 52, 37, 0.08), 0 4px 12px rgba(13, 52, 37, 0.06)`  | Floating filter/control |
+| `--hm-shadow-detail`  | `0 1px 1px rgba(13, 52, 37, 0.10), 0 12px 32px rgba(13, 52, 37, 0.12)` | Sheet and pane          |
 
 - Most hierarchy comes from solid oat/map/ceramic tonal shifts.
 - Shadows are reserved for elements that actually float over the map. Cards never nest inside shadowed cards.

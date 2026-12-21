@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -42,14 +42,14 @@ Choose checks for the changed behavior; this is a command reference, not a requi
 suite after every edit. Cover affected semantic categories and existing flows. Complete the CI checks
 required by `.github/workflows/ci.yml` when preparing a release or an explicitly requested full check.
 
-| Change | Relevant checks |
-| --- | --- |
-| Instructions or documentation only | Review the diff, links, and referenced commands. |
-| Application logic or types | `pnpm exec biome ci .`, `pnpm typecheck`, affected tests via `pnpm test` |
-| Reader/API contracts | `pnpm test:integration` and affected unit tests |
-| SQL, RLS, or migrations | `pnpm test:integration:local` |
-| User interaction | Affected cases via `pnpm test:e2e` and visual inspection of the changed flow |
-| Build or deployment behavior | `pnpm build`, `pnpm deploy:validate`, `pnpm test:deployment` |
+| Change                             | Relevant checks                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| Instructions or documentation only | Review the diff, links, and referenced commands.                             |
+| Application logic or types         | `pnpm exec biome ci .`, `pnpm typecheck`, affected tests via `pnpm test`     |
+| Reader/API contracts               | `pnpm test:integration` and affected unit tests                              |
+| SQL, RLS, or migrations            | `pnpm test:integration:local`                                                |
+| User interaction                   | Affected cases via `pnpm test:e2e` and visual inspection of the changed flow |
+| Build or deployment behavior       | `pnpm build`, `pnpm deploy:validate`, `pnpm test:deployment`                 |
 
 `test:integration:local` uses a disposable PostgreSQL container with no host port; run and repair those
 local checks without repeated approval. Local E2E uses fixtures when `E2E_BASE_URL` is unset; a set value
