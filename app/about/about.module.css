@@ -67,14 +67,6 @@
   inline-size: var(--hm-icon-lg);
 }
 
-.intro > p:first-of-type,
-.criteria section > span {
-  color: var(--hm-green-800);
-  font-size: var(--hm-type-label);
-  font-weight: var(--hm-weight-emphasis);
-  line-height: var(--hm-leading-tight);
-}
-
 .intro p,
 .intro h1,
 .criteria h2,
@@ -90,15 +82,23 @@
   word-break: keep-all;
 }
 
-.intro > p:last-child,
 .criteria p,
-.scope p {
+.scope p,
+.intro > p:last-child {
   color: var(--hm-ink-muted);
   font-size: var(--hm-type-body);
   line-break: strict;
   line-height: var(--hm-leading-relaxed);
   overflow-wrap: break-word;
   word-break: keep-all;
+}
+
+.intro > p:first-of-type,
+.criteria section > span {
+  color: var(--hm-green-800);
+  font-size: var(--hm-type-label);
+  font-weight: var(--hm-weight-emphasis);
+  line-height: var(--hm-leading-tight);
 }
 
 .criteria {

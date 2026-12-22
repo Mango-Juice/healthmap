@@ -6,20 +6,6 @@
   touch-action: manipulation;
 }
 
-.actionButton:active:not(:disabled) {
-  filter: brightness(var(--hm-active-brightness));
-}
-
-.actionButton:disabled {
-  cursor: not-allowed;
-  opacity: var(--hm-disabled-opacity);
-}
-
-.actionButton:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
-  outline-offset: var(--hm-focus-ring);
-}
-
 .actionButton {
   align-items: center;
   border: var(--hm-border-width) solid transparent;
@@ -38,6 +24,20 @@
     border-color var(--hm-motion-micro) var(--hm-ease-standard),
     color var(--hm-motion-micro) var(--hm-ease-standard),
     transform var(--hm-motion-press) var(--hm-ease-out);
+}
+
+.actionButton:disabled {
+  cursor: not-allowed;
+  opacity: var(--hm-disabled-opacity);
+}
+
+.actionButton:focus-visible {
+  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline-offset: var(--hm-focus-ring);
+}
+
+.actionButton:active:not(:disabled) {
+  filter: brightness(var(--hm-active-brightness));
 }
 
 .buttonContent {
@@ -68,15 +68,15 @@
   color: var(--hm-green-950);
 }
 
-.secondary:hover:not(:disabled),
-.quiet:hover:not(:disabled) {
-  background: var(--hm-green-100);
-}
-
 .quiet {
   background: var(--hm-surface);
   border-color: var(--hm-border);
   color: var(--hm-ink);
+}
+
+.secondary:hover:not(:disabled),
+.quiet:hover:not(:disabled) {
+  background: var(--hm-green-100);
 }
 
 .danger {

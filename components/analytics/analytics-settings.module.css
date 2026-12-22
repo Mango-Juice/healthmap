@@ -17,14 +17,6 @@
   background: var(--hm-green-100);
 }
 
-.trigger:focus-visible,
-.toggle:focus-visible,
-.choice:focus-visible,
-.details:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
-  outline-offset: calc(-1 * var(--hm-focus-ring));
-}
-
 .iconTrigger {
   align-items: center;
   color: var(--hm-ink-muted);
@@ -241,4 +233,12 @@
   block-size: calc(var(--hm-control-min) - 2 * var(--hm-space-1));
   border-radius: var(--hm-radius-control);
   inline-size: calc(var(--hm-control-min) - 2 * var(--hm-space-1));
+}
+
+.trigger:focus-visible,
+.toggle:focus-visible,
+.choice:focus-visible,
+.details:focus-visible {
+  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline-offset: calc(-1 * var(--hm-focus-ring));
 }
