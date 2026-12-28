@@ -4,7 +4,6 @@
   --privacy-line: var(--hm-border);
   --privacy-surface: var(--hm-surface-subtle);
   --privacy-accent: var(--hm-info);
-  --privacy-accent-soft: var(--hm-info-wash);
   box-sizing: border-box;
   color: var(--privacy-ink);
   margin: 0 auto;
@@ -65,32 +64,6 @@
 }
 .privacy-preference h2 {
   margin: 0 0 var(--hm-space-1);
-}
-.privacy-toggle {
-  align-items: center;
-  background: var(--hm-border-strong);
-  border: 0;
-  border-radius: var(--hm-radius-control);
-  display: inline-flex;
-  flex: 0 0 auto;
-  block-size: var(--hm-control-min);
-  inline-size: 68px;
-  justify-content: flex-start;
-  padding: var(--hm-space-1);
-}
-.privacy-toggle[aria-checked="true"] {
-  background: var(--privacy-accent);
-  justify-content: flex-end;
-}
-.privacy-toggle-thumb {
-  background: var(--hm-surface);
-  block-size: 36px;
-  border-radius: 50%;
-  inline-size: 36px;
-}
-.privacy-toggle:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--privacy-accent);
-  outline-offset: var(--hm-focus-ring);
 }
 
 @media (max-width: 480px) {
