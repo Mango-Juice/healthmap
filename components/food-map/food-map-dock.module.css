@@ -97,3 +97,10 @@
     margin: 0 var(--hm-space-3) var(--hm-space-2);
   }
 }
+
+@media (forced-colors: active) {
+  .areaSearch:focus-visible,
+  .outsideResults:focus-visible {
+    outline-color: Highlight;
+  }
+}
