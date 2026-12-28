@@ -73,10 +73,6 @@
   overflow: hidden;
 }
 
-.drawerBar {
-  display: none;
-}
-
 .map {
   background: var(--hm-map);
   isolation: isolate;
@@ -289,12 +285,6 @@
   gap: var(--hm-space-3);
   min-inline-size: 0;
   padding: var(--hm-space-2) var(--hm-space-4);
-}
-
-.categoryCaption {
-  color: var(--hm-ink-muted);
-  font-size: var(--hm-type-caption);
-  flex: 0 0 auto;
 }
 
 .categoryRail {
@@ -646,41 +636,6 @@
   min-block-size: var(--hm-control-min);
 }
 
-.detailHeader {
-  align-items: center;
-  background: var(--hm-surface);
-  border-block-end: var(--hm-border-width) solid var(--hm-border);
-  display: flex;
-  min-block-size: var(--hm-control-min);
-  padding: var(--hm-space-2) var(--hm-space-3);
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: never matched by the button rules above */
-.detailHeader button {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--hm-radius-control);
-  color: var(--hm-ink);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-size: var(--hm-type-label);
-  font-weight: var(--hm-weight-label);
-  gap: var(--hm-space-1);
-  min-block-size: var(--hm-control-min);
-  padding-inline: var(--hm-space-2);
-}
-
-.detailHeader button:hover {
-  background: var(--hm-green-100);
-}
-
-.detailHeader svg {
-  block-size: var(--hm-icon-md);
-  inline-size: var(--hm-icon-md);
-}
-
 .officialImage {
   aspect-ratio: 16 / 7;
   background: var(--hm-grain-100);
@@ -716,12 +671,6 @@
 
 .placeHeading > div {
   min-inline-size: 0;
-}
-
-.placeEyebrow {
-  color: var(--hm-green-800);
-  font-size: var(--hm-type-caption);
-  margin: 0;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: never matched by the button rules above */
@@ -982,8 +931,6 @@
 
 .categoryRail button:focus-visible,
 .list button:focus-visible,
-.detailHeader button:focus-visible,
-.drawerBar button:focus-visible,
 .visitAction:focus-visible,
 .areaRecovery li button:focus-visible {
   outline: var(--hm-focus-ring) solid var(--hm-blue);
@@ -991,10 +938,6 @@
 }
 
 @media (max-width: 899px) {
-  .categoryCaption {
-    display: none;
-  }
-
   .categoryBar {
     align-items: stretch;
     flex-direction: column;
@@ -1066,8 +1009,7 @@
   }
 
   .shell .compactAction,
-  .shell
-    .compactAction:is(:hover, [data-primary="true"], [data-active="true"], [aria-expanded="true"]) {
+  .shell .compactAction:is(:hover, [data-primary="true"], [aria-expanded="true"]) {
     isolation: isolate;
     background: transparent;
     border: 0;
@@ -1091,7 +1033,7 @@
     inset-block: calc(var(--hm-space-1) + 2 * var(--hm-border-width));
   }
 
-  .compactAction:is(:hover, [data-active="true"], [aria-expanded="true"])::before {
+  .compactAction:is(:hover, [aria-expanded="true"])::before {
     background: var(--hm-green-100);
   }
 
@@ -1100,11 +1042,7 @@
     background: var(--hm-green-800);
   }
 
-  .compactAction[data-primary="true"]:is(
-    :hover,
-    [data-active="true"],
-    [aria-expanded="true"]
-  )::before {
+  .compactAction[data-primary="true"]:is(:hover, [aria-expanded="true"])::before {
     background: var(--hm-green-600);
   }
 
@@ -1234,119 +1172,6 @@
     padding-block-start: var(--hm-space-1);
   }
 
-  .drawerBar {
-    background: var(--hm-surface);
-    block-size: var(--hm-food-map-sheet-peek);
-    border-block-end: var(--hm-border-width) solid var(--hm-border);
-    box-sizing: border-box;
-    display: block;
-  }
-
-  .drawerBar[data-selected="true"] {
-    block-size: var(--hm-control-min);
-    display: flex;
-  }
-
-  /* biome-ignore lint/style/noDescendingSpecificity: never matched by the button rules above */
-  .drawerBar button {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    block-size: 100%;
-    color: var(--hm-ink);
-    cursor: grab;
-    display: grid;
-    font: inherit;
-    gap: var(--hm-space-2);
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: var(--hm-space-2) minmax(var(--hm-control-min), 1fr);
-    inline-size: 100%;
-    min-block-size: var(--hm-control-min);
-    min-inline-size: 0;
-    padding: var(--hm-space-2) var(--hm-space-4);
-    text-align: start;
-    touch-action: none;
-    user-select: none;
-  }
-
-  .drawerBar button:active {
-    cursor: grabbing;
-  }
-
-  .drawerBar button strong {
-    font-size: var(--hm-type-subheading);
-    grid-column: 1;
-    grid-row: 2;
-    line-height: var(--hm-leading-body);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .drawerBar[data-selected="true"] button {
-    display: flex;
-    justify-content: space-between;
-    padding-block: 0;
-  }
-
-  .drawerBar[data-selected="true"] > button:first-child {
-    flex: 1;
-  }
-
-  .drawerBar[data-selected="true"] .drawerBack {
-    flex: 0 0 auto;
-    inline-size: auto;
-    gap: var(--hm-space-1);
-    cursor: pointer;
-    font-size: var(--hm-type-caption);
-    padding-inline: var(--hm-space-3);
-    touch-action: manipulation;
-  }
-
-  .drawerBar[data-selected="true"] button strong {
-    font-size: var(--hm-type-label);
-    font-weight: var(--hm-weight-label);
-    color: var(--hm-ink-muted);
-  }
-
-  .drawerGrabber {
-    align-self: center;
-    background: var(--hm-border-strong);
-    block-size: var(--hm-space-1);
-    border-radius: var(--hm-radius-control);
-    grid-column: 1 / -1;
-    grid-row: 1;
-    inline-size: var(--hm-space-10);
-    justify-self: center;
-  }
-
-  .drawerMeta {
-    color: var(--hm-ink-muted);
-    font-size: var(--hm-type-label);
-    font-weight: var(--hm-weight-label);
-    grid-column: 2;
-    grid-row: 2;
-    white-space: nowrap;
-  }
-
-  .drawerBar button svg {
-    block-size: var(--hm-icon-md);
-    color: var(--hm-green-800);
-    grid-column: 3;
-    grid-row: 2;
-    inline-size: var(--hm-icon-md);
-    transition: transform var(--hm-motion-standard) var(--hm-ease-out);
-  }
-
-  .drawerBar[data-selected="true"] .drawerGrabber,
-  .drawerBar[data-selected="true"] .drawerMeta {
-    display: none;
-  }
-
-  .drawerBar[data-expanded="false"] > button:first-child svg {
-    transform: rotate(180deg);
-  }
-
   .resultsHeader {
     display: none;
   }
@@ -1369,7 +1194,6 @@
 }
 
 @media (max-width: 240px) {
-  .regionSelect > span,
   .visitAction {
     word-break: keep-all;
   }
@@ -1420,8 +1244,7 @@
   .list button,
   .visitAction,
   .panel,
-  .panelStack,
-  .drawerBar button svg {
+  .panelStack {
     transition-duration: var(--hm-motion-reduced);
   }
 
@@ -1438,37 +1261,11 @@
 @media (forced-colors: active) {
   .categoryRail button:focus-visible,
   .list button:focus-visible,
-  .detailHeader button:focus-visible,
-  .drawerBar button:focus-visible,
   .areaSearch:focus-visible,
   .visitAction:focus-visible,
   .compactFilter select:focus-visible {
     outline-color: Highlight;
   }
-}
-
-.regionSelect {
-  display: grid;
-  gap: var(--hm-space-1);
-  min-inline-size: 0;
-  font-size: var(--hm-type-caption);
-  color: var(--hm-ink-muted);
-}
-
-.regionSelect select {
-  background: var(--hm-surface-subtle);
-  border: var(--hm-border-width) solid var(--hm-border-strong);
-  border-radius: var(--hm-radius-control);
-  color: var(--hm-ink);
-  font: inherit;
-  min-block-size: var(--hm-control-min);
-  inline-size: 100%;
-  padding-inline: var(--hm-space-3);
-}
-
-.regionSelect select:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
-  outline-offset: var(--hm-space-1);
 }
 
 .pagination {
