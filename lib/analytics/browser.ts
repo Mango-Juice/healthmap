@@ -12,6 +12,8 @@ type Endpoint = { readonly key: string; readonly url: string }
 
 let client: PostHog | undefined
 let endpoint: Endpoint | null = null
+/** Holds for as long as the page is open, even when the browser cannot store the choice. */
+let withdrawn = false
 const queuedEvents: AnalyticsEvent[] = []
 
 const readStorage = (key: string): string | null => {
@@ -43,7 +45,8 @@ export const getProductAnalyticsConsent = (): "granted" | "denied" | null => {
   return stored === "false" ? "granted" : stored === "true" ? "denied" : null
 }
 
-export const getProductAnalyticsOptOut = (): boolean => getProductAnalyticsConsent() !== "granted"
+export const getProductAnalyticsOptOut = (): boolean =>
+  withdrawn || getProductAnalyticsConsent() !== "granted"
 
 const createClient = ({ key, url }: Endpoint): PostHog =>
   new PostHog(key, {
@@ -91,6 +94,7 @@ export const captureProductAnalytics = (event: AnalyticsEvent): void => {
 }
 
 export const setProductAnalyticsOptOut = (optedOut: boolean): void => {
+  withdrawn = optedOut
   writeStorage(ANALYTICS_OPT_OUT_STORAGE_KEY, String(optedOut))
   if (optedOut) {
     queuedEvents.length = 0
