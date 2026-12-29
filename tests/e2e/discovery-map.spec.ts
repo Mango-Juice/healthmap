@@ -172,18 +172,18 @@ test("a map that cannot be created shows the error at once and recovers on retry
 }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
-  await serveSdkOnce(
-    page,
-    `window.naver = { maps: {
-      LatLng: class {},
-      Event: { addListener: () => ({}), removeListener() {} },
-      Map: class { constructor() { throw new Error("map creation failed") } },
-    } }`,
-  )
+  const brokenSdk = `window.naver = { maps: {
+    LatLng: class {},
+    Event: { addListener: () => ({}), removeListener() {} },
+    Map: class { constructor() { throw new Error("map creation failed") } },
+  } }`
+  await serveSdkOnce(page, brokenSdk)
   await openMap(page)
 
   // Well inside the ten seconds a map without tiles is given.
   await expect(page.getByText("지도를 불러오지 못했어요.")).toBeVisible({ timeout: 4_000 })
+  // A cancelled script that runs late leaves the same broken globals behind.
+  await page.evaluate(brokenSdk)
   await page.getByRole("button", { name: "다시 시도" }).click()
   await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
   expect(errors).toEqual([])

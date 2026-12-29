@@ -80,6 +80,12 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
       })
   }, [clientId, onViewportChanged])
 
+  const retry = useCallback((): void => {
+    // A cancelled script can run after the failure and put its unusable globals back.
+    delete window.naver
+    load()
+  }, [load])
+
   useEffect(() => {
     viewRef.current = view
   }, [view])
@@ -113,5 +119,5 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     [state],
   )
 
-  return { containerRef, fitPlaces, load, state }
+  return { containerRef, fitPlaces, retry, state }
 }

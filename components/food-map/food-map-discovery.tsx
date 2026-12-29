@@ -255,7 +255,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
           />
           <FoodMapControls
             state={map.state}
-            onRetry={map.load}
+            onRetry={map.retry}
             locating={location.status === "requesting"}
             onLocate={locateVisitor}
           />
