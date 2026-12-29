@@ -128,6 +128,32 @@ test("a choice that cannot be saved keeps collection off and says so", async ({ 
   expect(transport.rawRequests).toHaveLength(0)
 })
 
+test("consent whose analytics cannot start is shown as stored, with a failure notice", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const transport = await recordAnalyticsTransport(page)
+  const { banner, choose, dialog, settings, toggle } = consentControls(page)
+  await openMap(page)
+  await page.evaluate(() => {
+    crypto.randomUUID = () => {
+      throw new TypeError("randomUUID is unavailable")
+    }
+  })
+
+  await choose("허용")
+  await expect(banner).not.toBeVisible()
+  await settings.click()
+  await expect(toggle).toBeChecked()
+  await expect(dialog.getByRole("alert")).toContainText("설정을 저장하지 못했어요")
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  expect(errors).toEqual([])
+  expect(transport.rawRequests).toHaveLength(0)
+})
+
 test("closing analytics settings preserves the open place and restores focus", async ({ page }) => {
   await recordAnalyticsTransport(page)
   const { dialog, settings } = consentControls(page)

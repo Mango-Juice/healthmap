@@ -14,10 +14,16 @@ export function useAnalyticsConsent(onOptIn: () => void) {
   }, [])
 
   const save = (optedOut: boolean): boolean => {
-    setProductAnalyticsOptOut(optedOut)
+    let completed = true
+    try {
+      setProductAnalyticsOptOut(optedOut)
+    } catch {
+      // Analytics could not start, although the choice itself may have been stored.
+      completed = false
+    }
     // Blocked storage keeps the previous choice, so read it back before reporting success.
     const saved = getProductAnalyticsConsent()
-    const succeeded = saved === (optedOut ? "denied" : "granted")
+    const succeeded = completed && saved === (optedOut ? "denied" : "granted")
     setConsent(saved)
     setError(!succeeded)
     if (saved === "granted" && succeeded) onOptIn()
