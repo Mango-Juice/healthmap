@@ -31,7 +31,8 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     stopRef.current?.()
     const container = containerRef.current
     if (!clientId || !container) return
-    let current = true
+    // False once this attempt has failed or been replaced, so a late SDK callback changes nothing.
+    let active = true
     let readinessTimer: number | undefined
     const release = (nativeListenersAreValid = true): void => {
       window.clearTimeout(readinessTimer)
@@ -41,6 +42,7 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
       cancelNaverMapsLoad()
     }
     const fail = (nativeListenersAreValid = true): void => {
+      active = false
       release(nativeListenersAreValid)
       // A failed SDK leaves unusable globals behind, so a retry must load it again.
       delete window.naver
@@ -49,19 +51,20 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     // Stays subscribed after a failure: a cancelled script can still run, fail, and leave globals.
     const unsubscribe = subscribeToNaverMapsAuthFailure(() => fail(false))
     stopRef.current = () => {
-      current = false
+      active = false
       unsubscribe()
       release()
     }
     setState("loading")
-    loadNaverMaps(clientId).then(
-      (maps) => {
-        if (!current) return
+    const onReady = () => {
+      if (!active) return
+      window.clearTimeout(readinessTimer)
+      setState("ready")
+    }
+    loadNaverMaps(clientId)
+      .then((maps) => {
+        if (!active) return
         readinessTimer = window.setTimeout(fail, READINESS_TIMEOUT_MS)
-        const onReady = () => {
-          window.clearTimeout(readinessTimer)
-          if (adapterRef.current) setState("ready")
-        }
         adapterRef.current = createNaverMapAdapter(
           maps,
           container,
@@ -69,11 +72,10 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
           onReady,
           onViewportChanged,
         )
-      },
-      () => {
-        if (current) fail()
-      },
-    )
+      })
+      .catch(() => {
+        if (active) fail()
+      })
   }, [clientId, onViewportChanged])
 
   useEffect(() => {

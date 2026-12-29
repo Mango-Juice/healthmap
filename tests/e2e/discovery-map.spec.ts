@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import { expect, test } from "./map-test"
 import { MOBILE, openMap, placeCards, search } from "./places-support"
 
@@ -104,4 +105,81 @@ test("NAVER authorization failure shows an error and removes the unusable map", 
   await page.getByRole("button", { name: "다시 시도" }).click()
   await expect(alert).toContainText("지도를 불러오지 못했어요.")
   expect(errors).toEqual([])
+})
+
+const serveSdkOnce = async (page: Page, body: string) => {
+  let served = false
+  await page.route("https://oapi.map.naver.com/**", (route) => {
+    if (served) return route.fallback()
+    served = true
+    return route.fulfill({ contentType: "text/javascript", body })
+  })
+}
+
+test("a map that cannot be created shows the error at once and recovers on retry", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  await serveSdkOnce(
+    page,
+    `window.naver = { maps: {
+      LatLng: class {},
+      Event: { addListener: () => ({}), removeListener() {} },
+      Map: class { constructor() { throw new Error("map creation failed") } },
+    } }`,
+  )
+  await openMap(page)
+
+  // Well inside the ten seconds a map without tiles is given.
+  await expect(page.getByText("지도를 불러오지 못했어요.")).toBeVisible({ timeout: 4_000 })
+  await page.getByRole("button", { name: "다시 시도" }).click()
+  await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
+  expect(errors).toEqual([])
+})
+
+test("tiles from a failed map change neither the error nor the next attempt", async ({ page }) => {
+  // The test itself decides when each map reports its tiles.
+  await page.route("https://oapi.map.naver.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.naver = { maps: {
+        LatLng: class {},
+        Marker: class { setMap() {} setOptions() {} },
+        Map: class { setCenter() {} setZoom() {} destroy() {} },
+        Event: {
+          addListener(target, name, listener) {
+            if (name === "tilesloaded") (window.testTiles ??= []).push(listener)
+            return {}
+          },
+          removeListener() {},
+        },
+      } }`,
+    }),
+  )
+  const mapCount = () =>
+    page.evaluate(() => (window as unknown as { testTiles?: unknown[] }).testTiles?.length ?? 0)
+  const showTiles = (map: number) =>
+    page.evaluate((index) => {
+      ;(window as unknown as { testTiles: (() => void)[] }).testTiles[index]?.()
+    }, map)
+  const stage = page.getByTestId("food-map-stage")
+  await openMap(page)
+  await expect.poll(mapCount).toBe(1)
+
+  await page.evaluate(() =>
+    (window as unknown as { navermap_authFailure: () => void }).navermap_authFailure(),
+  )
+  await expect(stage).toHaveAttribute("data-adapter-state", "error")
+  await showTiles(0)
+  await expect(stage).toHaveAttribute("data-adapter-state", "error")
+  expect(await mapCount()).toBe(1)
+
+  await page.getByRole("button", { name: "다시 시도" }).click()
+  await expect.poll(mapCount).toBe(2)
+  await showTiles(0)
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await expect(stage).toHaveAttribute("data-adapter-state", "loading")
+  await showTiles(1)
+  await expect(stage).toHaveAttribute("data-adapter-state", "ready")
 })
