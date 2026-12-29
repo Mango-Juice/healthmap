@@ -154,6 +154,24 @@ test("consent whose analytics cannot start is shown as stored, with a failure no
   expect(transport.rawRequests).toHaveLength(0)
 })
 
+test("a consented visitor without random ids still gets the map, without analytics", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const transport = await recordAnalyticsTransport(page)
+  await page.addInitScript(() => {
+    localStorage.setItem("healthmap.analytics.opt-out.v1", "false")
+    crypto.randomUUID = () => {
+      throw new TypeError("randomUUID is unavailable")
+    }
+  })
+  await openMap(page)
+  await searchForOnePlace(page)
+  expect(errors).toEqual([])
+  expect(transport.rawRequests).toHaveLength(0)
+})
+
 test("closing analytics settings preserves the open place and restores focus", async ({ page }) => {
   await recordAnalyticsTransport(page)
   const { dialog, settings } = consentControls(page)

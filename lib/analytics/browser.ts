@@ -77,7 +77,11 @@ const startAnalytics = (): void => {
 
 export const initializeProductAnalytics = (configured: Endpoint | null): void => {
   endpoint = configured
-  startAnalytics()
+  try {
+    startAnalytics()
+  } catch {
+    // A browser that cannot start analytics still gets the map.
+  }
 }
 
 export const captureProductAnalytics = (event: AnalyticsEvent): void => {
