@@ -109,6 +109,40 @@ describe("discovery request budget", () => {
     expect(fetchImplementation).toHaveBeenCalledTimes(1)
   })
 
+  const statementTimeout = () =>
+    Response.json(
+      { code: "57014", message: "canceling statement due to statement timeout" },
+      { status: 500 },
+    )
+
+  it("retries a read once when the database cancels a cold statement", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(statementTimeout())
+      .mockResolvedValue(Response.json({ ...discoveryState(), data: emptyPlaces() }))
+
+    await expect(readerFor(fetchImplementation).query(query)).resolves.toMatchObject({ total: 0 })
+    expect(fetchImplementation).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { name: "a second 500", calls: 2, answer: async () => statementTimeout() },
+    { name: "a 4xx", calls: 1, answer: async () => new Response("{}", { status: 404 }) },
+    {
+      name: "a network error",
+      calls: 1,
+      answer: () => Promise.reject(new TypeError("fetch failed")),
+    },
+  ])("gives up after $name", async ({ answer, calls }) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const fetchImplementation = vi.fn<typeof fetch>(answer)
+
+    await expect(rpc(fetchImplementation).query(query)).rejects.toMatchObject({ kind: "transport" })
+    expect(fetchImplementation).toHaveBeenCalledTimes(calls)
+  })
+
   it("classifies a missed deadline as timeout and lets the next request recover", async () => {
     useTimeoutClock()
     vi.spyOn(console, "error").mockImplementation(() => undefined)

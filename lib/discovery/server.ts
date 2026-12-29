@@ -48,7 +48,11 @@ export const createSupabaseDiscoveryRpcClient = (
   endpoint: { readonly key: string; readonly url: string },
   fetchImplementation: typeof fetch = globalThis.fetch,
 ): DiscoveryRpcClient => {
-  const request = async (path: keyof typeof OPERATIONS, body: object): Promise<unknown> => {
+  const request = async (
+    path: keyof typeof OPERATIONS,
+    body: object,
+    retriesLeft = 1,
+  ): Promise<unknown> => {
     const startedAt = performance.now()
     const signal = AbortSignal.timeout(RPC_TIMEOUT_MILLISECONDS)
     let status: number | undefined
@@ -77,6 +81,10 @@ export const createSupabaseDiscoveryRpcClient = (
           ? error
           : new DiscoveryReadError(timedOut ? "timeout" : "transport")
       reportDiscoveryFailure(OPERATIONS[path], failure, startedAt, status)
+      // A cold read can exceed the database's 1.5 s statement timeout, which arrives as a 500.
+      // These calls only read, and the first one has warmed the data for the second.
+      const upstreamFailed = failure.kind === "transport" && status !== undefined && status >= 500
+      if (upstreamFailed && retriesLeft > 0) return request(path, body, retriesLeft - 1)
       throw failure
     }
   }
