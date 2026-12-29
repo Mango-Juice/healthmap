@@ -191,6 +191,19 @@ describe("product analytics through the PostHog SDK", () => {
     await vi.waitFor(() => expect(sentPayloads()).toEqual([onTheWire(MAP_VIEWED)]))
   })
 
+  it("drops held events when consent is withdrawn before the endpoint is known", async () => {
+    storage.set(OPT_OUT_KEY, "false")
+    const analytics = await loadPage()
+    analytics.captureProductAnalytics(MAP_VIEWED)
+
+    analytics.setProductAnalyticsOptOut(true)
+    analytics.initializeProductAnalytics(ENDPOINT)
+    analytics.setProductAnalyticsOptOut(false)
+    await settle()
+
+    expect(sent).toEqual([])
+  })
+
   it("creates, reuses, and replaces a malformed anonymous ID", async () => {
     await loadOptedInPage()
     const created = storage.get(ID_KEY)

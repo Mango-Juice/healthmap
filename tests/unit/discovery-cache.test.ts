@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { createCachedDiscoveryReader } from "../../lib/discovery/cache"
 import { DiscoveryReadError } from "../../lib/discovery/contracts"
 import { DiscoveryQuerySchema } from "../../lib/discovery/query-contract"
+import { PlaceIdSchema } from "../../lib/domain/contracts"
 import {
   detail,
   discoveryState,
@@ -198,6 +199,31 @@ describe("bounded discovery detail cache", () => {
       kind: "invalid_response",
     })
     expect(cache.writes).toBe(0)
+  })
+
+  it("Given the origin answers with another place, when loaded, then it is rejected", async () => {
+    const reader = createCachedDiscoveryReader(rpcClient(), "provider-a", {
+      cache: new RecordingCache(),
+      clock: new TestClock(),
+    })
+
+    const requested = PlaceIdSchema.parse("6dd657be-fc3b-4bb8-8e67-fabbee0f2e02")
+    await expect(reader.getPlace(requested)).rejects.toMatchObject({
+      kind: "invalid_response",
+    })
+  })
+
+  it("Given only the eligible epoch moved on, when a detail arrives, then the state is read again", async () => {
+    const next = discoveryState({ eligibleEpoch: "c".repeat(64) })
+    const getState = vi.fn().mockResolvedValueOnce(discoveryState()).mockResolvedValueOnce(next)
+    const getPlace = vi.fn().mockResolvedValue({ ...next, data: detail() })
+    const reader = createCachedDiscoveryReader(rpcClient({ getPlace, getState }), "provider-a", {
+      cache: new RecordingCache(),
+      clock: new TestClock(),
+    })
+
+    await expect(reader.getPlace(detail().place.id)).resolves.toEqual(detail())
+    expect(getState).toHaveBeenCalledTimes(2)
   })
 
   it("Given detail state changes, when origin reports stale state, then one fresh no-store retry returns only the new detail", async () => {
