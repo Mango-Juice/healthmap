@@ -155,17 +155,10 @@ export const createCachedDiscoveryReader = (
 
   const startQuery = async (query: DiscoveryQuery): Promise<Start> => {
     const key = JSON.stringify(query)
-    const shared = initialQuery?.key === key ? initialQuery.promise : undefined
-    if (shared === undefined && (stateEntry !== undefined || refreshPromise !== undefined))
+    if (initialQuery?.key === key) return initialQuery.promise
+    if (stateEntry !== undefined || refreshPromise !== undefined)
       return { entry: await readState() }
-    try {
-      return await (shared ?? startInitialQuery(query, key))
-    } catch (error) {
-      // Older database deployments require explicit state. Fall back once to
-      // that supported protocol; a rejected explicit query is still surfaced.
-      if (hasKind(error, "invalid_request")) return { entry: await readState() }
-      throw error
-    }
+    return startInitialQuery(query, key)
   }
 
   const read = async <Value extends Envelope>(
