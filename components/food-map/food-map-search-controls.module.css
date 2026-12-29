@@ -5,12 +5,36 @@
   min-inline-size: 0;
 }
 
-.controls svg {
-  flex: 0 0 auto;
-  inline-size: var(--hm-icon-sm);
-  block-size: var(--hm-icon-sm);
+.search {
+  align-items: center;
+  background: var(--hm-surface-subtle);
+  border: var(--hm-border-width) solid transparent;
+  border-radius: var(--hm-radius-control);
+  box-shadow: var(--hm-shadow-control);
+  display: flex;
+  gap: var(--hm-space-2);
+  min-block-size: var(--hm-control-min);
+  padding-inline: var(--hm-space-4);
+  transition:
+    background-color var(--hm-motion-micro) var(--hm-ease-standard),
+    border-color var(--hm-motion-micro) var(--hm-ease-standard);
 }
 
+.search:focus-within {
+  background: var(--hm-surface);
+  border-color: var(--hm-green-600);
+  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline-offset: var(--hm-space-1);
+}
+
+.search svg {
+  block-size: var(--hm-icon-sm);
+  color: var(--hm-green-800);
+  flex: 0 0 auto;
+  inline-size: var(--hm-icon-sm);
+}
+
+/* Keep the input at 16px so iOS does not zoom on focus, and scale it down visually. */
 .inputFrame {
   display: flex;
   align-items: center;
@@ -21,13 +45,37 @@
 }
 
 .inputFrame input {
+  background: transparent;
+  border: 0;
+  color: var(--hm-ink);
   flex: none;
+  font: inherit;
+  font-size: var(--hm-type-body);
   inline-size: calc(100% / var(--hm-search-text-scale));
   block-size: calc(
     (var(--hm-control-min) - 2 * var(--hm-border-width)) /
     var(--hm-search-text-scale)
   );
-  font-size: var(--hm-type-body);
+  min-inline-size: 0;
+  outline: 0;
   transform: scale(var(--hm-search-text-scale));
   transform-origin: left center;
+}
+
+.inputFrame input::placeholder {
+  color: var(--hm-ink-muted);
+}
+
+@media (max-width: 899px) {
+  .search {
+    box-shadow: none;
+    padding-inline: var(--hm-space-3);
+    border-radius: var(--hm-radius-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search {
+    transition-duration: var(--hm-motion-reduced);
+  }
 }
