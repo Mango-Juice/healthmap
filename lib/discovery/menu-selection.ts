@@ -9,7 +9,6 @@ export const DISCOVERY_FILTERS = [
   { label: "밥·도시락", value: "rice" },
 ] as const
 export type DiscoveryFilter = (typeof DISCOVERY_FILTERS)[number]["value"]
-export type DiscoveryIngredientFilter = "all" | "chicken" | "fish" | "tofu_soy"
 export type DiscoveryTag = Exclude<DiscoveryFilter, "all">
 export const DISCOVERY_LABELS = {
   salad_poke: "샐러드·포케",
@@ -98,4 +97,3 @@ export const markerIconForMenus = (
   filter: DiscoveryFilter = "all",
   brandId?: string | null,
 ): string => discoveryCategoryIcon(markerCategoryForMenus(menus, filter, brandId), selected)
-export const markerZIndex = (selected: boolean): number | undefined => (selected ? 1000 : undefined)

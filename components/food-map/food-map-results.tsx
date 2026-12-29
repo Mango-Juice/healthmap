@@ -1,24 +1,23 @@
 import type { ReactNode, RefObject } from "react"
-import type {
-  DiscoveryPlaceDto as DiscoveryPlace,
-  DiscoveryPlaceResultDto as DiscoveryResult,
-} from "../../lib/discovery/dto"
-import {
-  type DiscoveryFilter,
-  type DiscoveryIngredientFilter,
-  presentDiscoveryMenuName,
-} from "../../lib/discovery/menu-selection"
+import type { DiscoveryPlaceDto, DiscoveryPlaceResultDto } from "../../lib/discovery/dto"
+import { type DiscoveryFilter, presentDiscoveryMenuName } from "../../lib/discovery/menu-selection"
 import { haversineDistanceMeters } from "../../lib/domain/distance"
 import type { GeoPoint } from "../../lib/domain/geo"
-import { ChevronRightIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
 import { FoodMapCategoryTags, FoodMapStoreCategory } from "./food-map-category-tags"
 import styles from "./food-map-discovery.module.css"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
 import { FoodMapThumbnail } from "./food-map-thumbnail"
 
+const SORT_BASIS_LABELS = {
+  map_center: "지도 중심",
+  region_center: "선택 지역 중심",
+  catalog_center: "검색 결과 중심",
+} as const
+
 type Properties = {
-  readonly sortBasis: "map_center" | "region_center" | "catalog_center" | undefined
+  readonly sortBasis: keyof typeof SORT_BASIS_LABELS | undefined
   readonly sortOrigin: GeoPoint | null | undefined
   readonly total: number
   readonly loading: boolean
@@ -26,18 +25,15 @@ type Properties = {
   readonly onRetry: () => void
   readonly onLoadMore: (() => void) | undefined
   readonly filter: DiscoveryFilter
-  readonly ingredient: DiscoveryIngredientFilter
   readonly onFilterChange: (filter: DiscoveryFilter) => void
-  readonly onIngredientChange: (filter: DiscoveryIngredientFilter) => void
   readonly onQueryChange: (query: string) => void
   readonly onClearArea: (() => void) | undefined
-  readonly onSelect: (id: DiscoveryPlace["id"], trigger: HTMLButtonElement) => void
-  readonly results: readonly DiscoveryResult[]
+  readonly onSelect: (id: DiscoveryPlaceDto["id"], trigger: HTMLButtonElement) => void
+  readonly results: readonly DiscoveryPlaceResultDto[]
   readonly query: string
-  readonly emptyHeadingRef?: RefObject<HTMLElement | null> | undefined
-  readonly recovery?: ReactNode | undefined
-  readonly headingRef?: RefObject<HTMLHeadingElement | null> | undefined
-  readonly scrollRef?: RefObject<HTMLDivElement | null> | undefined
+  readonly recovery: ReactNode | undefined
+  readonly headingRef: RefObject<HTMLHeadingElement | null>
+  readonly scrollRef: RefObject<HTMLDivElement | null>
 }
 
 export function FoodMapResults({
@@ -49,15 +45,12 @@ export function FoodMapResults({
   onRetry,
   onLoadMore,
   filter,
-  ingredient,
   onFilterChange,
-  onIngredientChange,
   onQueryChange,
   onClearArea,
   onSelect,
   results,
   query,
-  emptyHeadingRef,
   recovery,
   headingRef,
   scrollRef,
@@ -90,9 +83,7 @@ export function FoodMapResults({
           recovery
         ) : results.length === 0 ? (
           <div className={styles["empty"]} role="status">
-            <strong ref={emptyHeadingRef} tabIndex={-1}>
-              이 조건에서 찾은 곳이 없어요.
-            </strong>
+            <strong tabIndex={-1}>이 조건에서 찾은 곳이 없어요.</strong>
             <span>검색어나 메뉴 조건을 바꿔보세요.</span>
             {query ? (
               <ActionButton onClick={() => onQueryChange("")} variant="secondary">
@@ -104,14 +95,8 @@ export function FoodMapResults({
                 전체 지역에서 찾기
               </ActionButton>
             ) : null}
-            {filter !== "all" || ingredient !== "all" ? (
-              <ActionButton
-                onClick={() => {
-                  onFilterChange("all")
-                  onIngredientChange("all")
-                }}
-                variant="secondary"
-              >
+            {filter !== "all" ? (
+              <ActionButton onClick={() => onFilterChange("all")} variant="secondary">
                 선택한 메뉴 조건 해제
               </ActionButton>
             ) : null}
@@ -125,12 +110,6 @@ export function FoodMapResults({
               const distance = sortOrigin
                 ? haversineDistanceMeters(sortOrigin, place) / 1000
                 : undefined
-              const distanceBasis =
-                sortBasis === "map_center"
-                  ? "지도 중심"
-                  : sortBasis === "region_center"
-                    ? "선택 지역 중심"
-                    : "검색 결과 중심"
               return (
                 <li key={place.id}>
                   <button
@@ -142,12 +121,13 @@ export function FoodMapResults({
                     <FoodMapThumbnail result={result} />
                     <span className={styles["cardHeading"]}>
                       <strong>{place.name}</strong>
-                      <ChevronRightIcon />
+                      <Icon name="chevron-right" />
                     </span>
                     <span className={styles["cardLocation"]}>
                       {distance !== undefined ? (
                         <span className={styles["distance"]}>
-                          {distanceBasis}에서 직선 {distance.toFixed(1)}km
+                          {SORT_BASIS_LABELS[sortBasis ?? "catalog_center"]}에서 직선{" "}
+                          {distance.toFixed(1)}km
                         </span>
                       ) : null}
                       <span className={styles["cardAddress"]} title={place.address}>

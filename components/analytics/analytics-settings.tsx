@@ -2,7 +2,7 @@
 
 import { type MouseEvent, useId, useRef } from "react"
 import { createPortal } from "react-dom"
-import { SlidersHorizontalIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import styles from "./analytics-settings.module.css"
 import { useAnalyticsConsent } from "./use-analytics-consent"
 
@@ -48,7 +48,7 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
         ref={triggerRef}
         type="button"
       >
-        <SlidersHorizontalIcon />
+        <Icon name="sliders-horizontal" />
       </button>
       {preference.ready
         ? createPortal(

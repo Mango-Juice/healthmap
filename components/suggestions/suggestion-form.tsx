@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 import { type Suggestion, SuggestionSchema } from "../../lib/suggestions/contracts"
-import { MapPinIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import { ActionButton, StatusAlert } from "../ui/health-map-primitives"
 import styles from "./suggestion-form.module.css"
 
@@ -105,7 +105,7 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
       </fieldset>
       {linkedPlace ? (
         <div className={styles["placeContext"]}>
-          <MapPinIcon />
+          <Icon name="map-pin" />
           <div>
             <span className={styles["help"]}>알려주실 장소</span>
             <strong>{context.name}</strong>

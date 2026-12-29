@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DiscoveryMediaSchema, DiscoveryPlaceDtoSchema } from "../../lib/discovery/dto"
-import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
+import { buildDirectionsUrl, buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { parseDiscoveryQuery } from "../../lib/discovery/query-contract"
 import { SubwayStoreUrlSchema } from "../../lib/discovery/trusted-urls"
 
@@ -28,6 +28,11 @@ describe("Discovery link and coordinate trust boundaries", () => {
     const stored = "https://naver.me/current-place-link"
     const withStoredLink = DiscoveryPlaceDtoSchema.parse({ ...place, naverPlaceUrl: stored })
     expect(buildDiscoveryPlaceInfoUrl(withStoredLink)).toBe(stored)
+  })
+  it("routes to the place's own coordinates and name", () => {
+    expect(buildDirectionsUrl({ latitude: 37.501, longitude: 127.033, name: "무지개수프" })).toBe(
+      `https://map.naver.com/index.nhn?elng=127.033&elat=37.501&etext=${encodeURIComponent("무지개수프")}&menu=route`,
+    )
   })
   it("accepts only exact clean Subway listing and store destinations", () => {
     for (const url of [

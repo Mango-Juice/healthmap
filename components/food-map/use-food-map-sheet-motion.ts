@@ -1,5 +1,3 @@
-"use client"
-
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -9,7 +7,7 @@ import {
   useRef,
 } from "react"
 
-const compactSheetQuery = "(max-width: 899px)"
+export const compactSheetQuery = "(max-width: 899px)"
 const dragIntentThreshold = 8
 const velocityThreshold = 0.35
 
@@ -58,7 +56,7 @@ export function useFoodMapSheetMotion({
   const panelRef = useRef<HTMLElement>(null)
   const activeDrag = useRef<SheetDrag | undefined>(undefined)
   const committedOffset = useRef(0)
-  const measuredGeometry = useRef<readonly number[] | undefined>(undefined)
+  const measuredGeometry = useRef<string>(undefined)
   const suppressPointerClick = useRef(false)
 
   const measure = useCallback((): boolean => {
@@ -81,18 +79,11 @@ export function useFoodMapSheetMotion({
         ? bar + Math.min(content.clientHeight, bodyBounds.height) + border
         : Number.parseFloat(style.getPropertyValue("--hm-food-map-sheet-peek"))
     const collapsedOffset = Math.max(0, height - preview)
-    const geometry = [
-      panelBounds.width,
-      height,
-      contentBounds.width,
-      contentBounds.height,
-      bodyBounds.width,
-      bodyBounds.height,
-      collapsedOffset,
-    ]
-    const changed =
-      measuredGeometry.current !== undefined &&
-      geometry.some((value, index) => value !== measuredGeometry.current?.[index])
+    const geometry = [panelBounds, contentBounds, bodyBounds]
+      .flatMap(({ width, height }) => [width, height])
+      .concat(collapsedOffset)
+      .join()
+    const changed = measuredGeometry.current !== undefined && measuredGeometry.current !== geometry
     measuredGeometry.current = geometry
     committedOffset.current = collapsedOffset
     if (activeDrag.current === undefined) {
@@ -132,40 +123,36 @@ export function useFoodMapSheetMotion({
 
   useEffect(() => {
     const media = window.matchMedia(compactSheetQuery)
-    const onResize = (): void => restoreCommittedStop()
-    window.addEventListener("resize", onResize)
-    media.addEventListener("change", onResize)
+    window.addEventListener("resize", restoreCommittedStop)
+    media.addEventListener("change", restoreCommittedStop)
     return () => {
-      window.removeEventListener("resize", onResize)
-      media.removeEventListener("change", onResize)
+      window.removeEventListener("resize", restoreCommittedStop)
+      media.removeEventListener("change", restoreCommittedStop)
     }
   }, [restoreCommittedStop])
 
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>): void => {
-      if (activeDrag.current !== undefined) {
-        restoreCommittedStop()
-        return
-      }
-      if (!window.matchMedia(compactSheetQuery).matches || !event.isPrimary || event.button !== 0)
-        return
-      suppressPointerClick.current = false
-      measure()
-      activeDrag.current = {
-        element: event.currentTarget,
-        pointerId: event.pointerId,
-        startOffset: expanded ? 0 : committedOffset.current,
-        startX: event.clientX,
-        startY: event.clientY,
-        dragging: false,
-        lastTime: event.timeStamp,
-        lastY: event.clientY,
-      }
-    },
-    [expanded, measure, restoreCommittedStop],
-  )
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (activeDrag.current !== undefined) {
+      restoreCommittedStop()
+      return
+    }
+    if (!window.matchMedia(compactSheetQuery).matches || !event.isPrimary || event.button !== 0)
+      return
+    suppressPointerClick.current = false
+    measure()
+    activeDrag.current = {
+      element: event.currentTarget,
+      pointerId: event.pointerId,
+      startOffset: expanded ? 0 : committedOffset.current,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      lastTime: event.timeStamp,
+      lastY: event.clientY,
+    }
+  }
 
-  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLButtonElement>): void => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
     const drag = activeDrag.current
     if (drag === undefined || drag.pointerId !== event.pointerId) return
     const distanceX = event.clientX - drag.startX
@@ -182,74 +169,58 @@ export function useFoodMapSheetMotion({
     stackRef.current?.style.setProperty("--hm-food-map-sheet-offset", `${offset}px`)
     drag.lastTime = event.timeStamp
     drag.lastY = event.clientY
-  }, [])
+  }
 
-  const onPointerUp = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>): void => {
-      const drag = activeDrag.current
-      if (drag === undefined || drag.pointerId !== event.pointerId) return
-      activeDrag.current = undefined
-      if (!drag.dragging) return
+  const onPointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = activeDrag.current
+    if (drag === undefined || drag.pointerId !== event.pointerId) return
+    activeDrag.current = undefined
+    if (!drag.dragging) return
 
+    event.preventDefault()
+    if (drag.element.hasPointerCapture(event.pointerId)) {
+      drag.element.releasePointerCapture(event.pointerId)
+    }
+    const elapsed = event.timeStamp - drag.lastTime
+    const velocity = elapsed > 0 ? (event.clientY - drag.lastY) / elapsed : 0
+    const offset = clampSheetOffset(
+      drag.startOffset + event.clientY - drag.startY,
+      committedOffset.current,
+    )
+    const nextExpanded = chooseFoodMapSheetExpanded({
+      collapsedOffset: committedOffset.current,
+      offset,
+      velocity,
+    })
+    stackRef.current?.removeAttribute("data-dragging")
+    stackRef.current?.style.setProperty(
+      "--hm-food-map-sheet-offset",
+      `${nextExpanded ? 0 : committedOffset.current}px`,
+    )
+    suppressPointerClick.current = true
+    onExpandedChange(nextExpanded)
+  }
+
+  const onPointerCancel = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (activeDrag.current?.pointerId === event.pointerId) restoreCommittedStop()
+  }
+
+  const onClick = (event: ReactMouseEvent<HTMLButtonElement>): void => {
+    if (suppressPointerClick.current && event.detail !== 0) {
       event.preventDefault()
-      if (drag.element.hasPointerCapture(event.pointerId)) {
-        drag.element.releasePointerCapture(event.pointerId)
-      }
-      const elapsed = event.timeStamp - drag.lastTime
-      const velocity = elapsed > 0 ? (event.clientY - drag.lastY) / elapsed : 0
-      const offset = clampSheetOffset(
-        drag.startOffset + event.clientY - drag.startY,
-        committedOffset.current,
-      )
-      const nextExpanded = chooseFoodMapSheetExpanded({
-        collapsedOffset: committedOffset.current,
-        offset,
-        velocity,
-      })
-      stackRef.current?.removeAttribute("data-dragging")
-      stackRef.current?.style.setProperty(
-        "--hm-food-map-sheet-offset",
-        `${nextExpanded ? 0 : committedOffset.current}px`,
-      )
-      suppressPointerClick.current = true
-      onExpandedChange(nextExpanded)
-    },
-    [onExpandedChange],
-  )
-
-  const onPointerCancel = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>): void => {
-      if (activeDrag.current?.pointerId === event.pointerId) restoreCommittedStop()
-    },
-    [restoreCommittedStop],
-  )
-
-  const onLostPointerCapture = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>): void => {
-      if (activeDrag.current?.pointerId === event.pointerId) restoreCommittedStop()
-    },
-    [restoreCommittedStop],
-  )
-
-  const onClick = useCallback(
-    (event: ReactMouseEvent<HTMLButtonElement>): void => {
-      if (suppressPointerClick.current && event.detail !== 0) {
-        event.preventDefault()
-        event.stopPropagation()
-        suppressPointerClick.current = false
-        return
-      }
-      onExpandedChange(!expanded)
-    },
-    [expanded, onExpandedChange],
-  )
+      event.stopPropagation()
+      suppressPointerClick.current = false
+      return
+    }
+    onExpandedChange(!expanded)
+  }
 
   return {
     panelRef,
     stackRef,
     toggleProps: {
       onClick,
-      onLostPointerCapture,
+      onLostPointerCapture: onPointerCancel,
       onPointerCancel,
       onPointerDown,
       onPointerMove,

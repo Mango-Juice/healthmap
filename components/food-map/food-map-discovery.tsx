@@ -2,19 +2,12 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type {
-  DiscoveryPlaceDto as DiscoveryPlace,
-  DiscoveryRegionDto,
-} from "../../lib/discovery/dto"
-import {
-  type DiscoveryFilter,
-  type DiscoveryIngredientFilter,
-  markerIconForMenus,
-  markerZIndex,
-} from "../../lib/discovery/menu-selection"
+import { captureProductAnalytics, getProductAnalyticsOptOut } from "../../lib/analytics/browser"
+import type { DiscoveryPlaceDto, DiscoveryRegionDto } from "../../lib/discovery/dto"
+import { type DiscoveryFilter, markerIconForMenus } from "../../lib/discovery/menu-selection"
 import { AnalyticsSettings } from "../analytics/analytics-settings"
 import { ApplicationMasthead } from "../ui/application-masthead"
-import { PlusIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import { FoodMapAreaRecovery } from "./food-map-area-recovery"
 import { FoodMapControls } from "./food-map-controls"
 import { FoodMapDetail } from "./food-map-detail"
@@ -24,155 +17,130 @@ import { FoodMapDrawerHandle } from "./food-map-drawer-handle"
 import { FoodMapFilters } from "./food-map-filters"
 import { FoodMapResults } from "./food-map-results"
 import { FoodMapSearchControls } from "./food-map-search-controls"
-import { useFoodMapAnalytics } from "./use-food-map-analytics"
 import { useFoodMapGesture } from "./use-food-map-gesture"
 import { useFoodMapLocation } from "./use-food-map-location"
 import { useFoodMapQuery } from "./use-food-map-query"
-import { useFoodMapSheetMotion } from "./use-food-map-sheet-motion"
+import { compactSheetQuery, useFoodMapSheetMotion } from "./use-food-map-sheet-motion"
 import { useFoodMapViewport } from "./use-food-map-viewport"
 import { useNaverMapAdapter } from "./use-naver-map-adapter"
 
-type Properties = {
-  readonly clientId?: string | undefined
+const DRAWER_TOGGLE = "[data-testid='food-map-drawer-handle'] button"
+
+type PlaceId = DiscoveryPlaceDto["id"]
+type Selection = {
+  readonly origin: "list" | "map"
+  readonly scrollTop: number
+  readonly trigger: Element | null
 }
 
-type SelectionOrigin = "list" | "map"
+const isVisible = (target: Element | null | undefined): target is HTMLElement =>
+  target instanceof HTMLElement &&
+  target.isConnected &&
+  target.getClientRects().length > 0 &&
+  getComputedStyle(target).visibility !== "hidden"
 
-export function FoodMap({ clientId }: Properties) {
-  const analytics = useFoodMapAnalytics()
+export function FoodMap({ clientId }: { readonly clientId: string | undefined }) {
   const [filter, setFilter] = useState<DiscoveryFilter>("all")
-  const [ingredient, setIngredient] = useState<DiscoveryIngredientFilter>("all")
   const [query, setQuery] = useState("")
-  const [selectedId, setSelectedId] = useState<DiscoveryPlace["id"]>()
+  const [selectedId, setSelectedId] = useState<PlaceId>()
   const [trayExpanded, setTrayExpanded] = useState(false)
   const [locationRequest, setLocationRequest] = useState(0)
   const [compactMarkers, setCompactMarkers] = useState(false)
-  const expireLocationFailure = useCallback(() => setLocationRequest(0), [])
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const [focusRecoveredResults, setFocusRecoveredResults] = useState(false)
   const detailTitle = useRef<HTMLHeadingElement>(null)
   const recoveryHeading = useRef<HTMLHeadingElement>(null)
   const resultsHeading = useRef<HTMLHeadingElement>(null)
   const resultsScroll = useRef<HTMLDivElement>(null)
-  const emptyHeading = useRef<HTMLElement>(null)
-  const pendingRecovery = useRef<string | undefined>(undefined)
-  const [recoveryOpen, setRecoveryOpen] = useState(false)
-  const [focusRecoveredResults, setFocusRecoveredResults] = useState(false)
-  const selectedIdRef = useRef<DiscoveryPlace["id"]>(undefined)
-  const selectionTrigger = useRef<HTMLElement | null>(null)
-  const selectionScrollTop = useRef(0)
-  const selectionOrigin = useRef<SelectionOrigin>("map")
-  const pendingReturn = useRef<
-    | {
-        readonly element: HTMLElement | null
-        readonly origin: SelectionOrigin
-        readonly placeId: DiscoveryPlace["id"]
-        readonly queryKey: string
-        readonly scrollTop: number
-      }
-    | undefined
-  >(undefined)
-  const location = useFoodMapLocation({ onOutcome: analytics.locationResolved })
-  const viewport = useFoodMapViewport(location.point)
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 767px)")
-    const update = () => setCompactMarkers(query.matches)
-    update()
-    query.addEventListener("change", update)
-    return () => query.removeEventListener("change", update)
+  const mapViewCaptured = useRef(false)
+  const pendingRecovery = useRef<string>(undefined)
+  const selection = useRef<Selection>({ origin: "map", scrollTop: 0, trigger: null })
+  const pendingReturn = useRef<Selection & { placeId: PlaceId; queryKey: string }>(undefined)
+
+  const captureMapView = useCallback(() => {
+    if (mapViewCaptured.current || getProductAnalyticsOptOut()) return
+    mapViewCaptured.current = true
+    captureProductAnalytics({ event: "map_viewed", properties: { source: "direct" } })
   }, [])
+  useEffect(captureMapView, [captureMapView])
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 767px)")
+    const update = () => setCompactMarkers(phone.matches)
+    update()
+    phone.addEventListener("change", update)
+    return () => phone.removeEventListener("change", update)
+  }, [])
+
+  const expireLocationFailure = useCallback(() => setLocationRequest(0), [])
+  const location = useFoodMapLocation()
+  const viewport = useFoodMapViewport(location.point)
   const catalog = useFoodMapQuery({
-    ready: true,
     bounds: viewport.bounds,
     region: viewport.region,
     query,
     filter,
-    ingredient,
-    onFirstPageFailure: analytics.catalogRequestFailed,
-    onFirstPageResult: analytics.catalogResultReceived,
-    onFirstPageSuccess: analytics.searchSucceeded,
   })
-  const visibleResults = catalog.results
-  const queryKey = `${query}\u0000${filter}\u0000${ingredient}\u0000${viewport.region ?? ""}\u0000${viewport.bounds ? JSON.stringify(viewport.bounds) : ""}`
+  const queryKey = JSON.stringify([query, filter, viewport.region, viewport.bounds])
   const empty = !catalog.loading && !catalog.failed && catalog.total === 0
   const outsideRegions = catalog.regions?.regions ?? []
-  const outsideCount = catalog.regions?.total
-  const canRecover =
-    empty &&
-    !catalog.regionsLoading &&
-    !catalog.regionsFailed &&
-    outsideCount !== undefined &&
-    outsideCount > 0
+  const outsideCount = empty ? catalog.regions?.total : undefined
   const emptyHint = query.trim()
     ? "검색어를 바꿔보세요."
-    : filter !== "all" || ingredient !== "all"
+    : filter !== "all"
       ? "필터를 바꿔보세요."
       : "지도를 옮겨보세요."
   useEffect(() => {
     if (empty) setTrayExpanded(false)
   }, [empty])
-  const selectedResult = visibleResults.find((result) => result.place.id === selectedId)
+
+  const selectedResult = catalog.results.find((result) => result.place.id === selectedId)
   const selectedPlace = selectedResult?.place
   const sheet = useFoodMapSheetMotion({
     expanded: trayExpanded,
     onExpandedChange: (expanded) => {
-      if (expanded && !trayExpanded && selectedPlace === undefined) analytics.resultListOpened()
+      if (expanded && !trayExpanded && selectedPlace === undefined)
+        captureProductAnalytics({ event: "result_list_opened", properties: {} })
       setTrayExpanded(expanded)
     },
     selectedId: selectedPlace?.id,
   })
   const openPlace = useCallback(
-    (placeId: DiscoveryPlace["id"], origin: SelectionOrigin, trigger?: HTMLElement): void => {
+    (placeId: PlaceId, origin: Selection["origin"], trigger = document.activeElement): void => {
       viewport.interact()
-      const activeElement = document.activeElement
-      selectionTrigger.current =
-        origin === "list"
-          ? (trigger ?? null)
-          : activeElement instanceof HTMLElement
-            ? activeElement
-            : null
-      selectionOrigin.current = origin
-      selectionScrollTop.current = origin === "list" ? (resultsScroll.current?.scrollTop ?? 0) : 0
-      selectedIdRef.current = placeId
+      const scrollTop = origin === "list" ? (resultsScroll.current?.scrollTop ?? 0) : 0
+      selection.current = { origin, scrollTop, trigger }
       setTrayExpanded(false)
       setSelectedId(placeId)
-      analytics.placeOpened(placeId, origin)
+      captureProductAnalytics({
+        event: "place_opened",
+        properties: { place_id: placeId, source: origin },
+      })
     },
-    [analytics, viewport.interact],
+    [viewport.interact],
   )
   const closePlace = useCallback((): void => {
-    const currentSelectedId = selectedIdRef.current
-    const origin = selectionOrigin.current
-    if (currentSelectedId !== undefined) {
-      pendingReturn.current = {
-        element: selectionTrigger.current,
-        origin,
-        placeId: currentSelectedId,
-        queryKey,
-        scrollTop: selectionScrollTop.current,
-      }
-    }
-    selectedIdRef.current = undefined
-    selectionTrigger.current = null
+    if (selectedId !== undefined)
+      pendingReturn.current = { ...selection.current, placeId: selectedId, queryKey }
     setSelectedId(undefined)
-    setTrayExpanded(origin === "list")
-  }, [queryKey])
+    setTrayExpanded(selection.current.origin === "list")
+  }, [queryKey, selectedId])
+
   const markers = useMemo(
     () =>
-      visibleResults.map((result) => ({
-        compactIcon: compactMarkers,
-        id: result.place.id,
-        iconUrl: markerIconForMenus(
-          result.menus,
-          result.place.id === selectedId,
-          filter,
-          result.place.brandId,
-        ),
-        label: result.place.name,
-        latitude: result.place.latitude,
-        longitude: result.place.longitude,
-        onSelect: () => openPlace(result.place.id, "map"),
-        zIndex: markerZIndex(result.place.id === selectedId),
-      })),
-    [compactMarkers, filter, openPlace, selectedId, visibleResults],
+      catalog.results.map(({ place, menus }) => {
+        const selected = place.id === selectedId
+        return {
+          compactIcon: compactMarkers,
+          id: place.id,
+          iconUrl: markerIconForMenus(menus, selected, filter, place.brandId),
+          label: place.name,
+          latitude: place.latitude,
+          longitude: place.longitude,
+          onSelect: () => openPlace(place.id, "map"),
+          zIndex: selected ? 1000 : undefined,
+        }
+      }),
+    [catalog.results, compactMarkers, filter, openPlace, selectedId],
   )
   const map = useNaverMapAdapter({
     clientId,
@@ -187,11 +155,7 @@ export function FoodMap({ clientId }: Properties) {
       setTrayExpanded(false)
     },
   })
-  useEffect(() => {
-    if (map.state === "ready") {
-      map.recenter(viewport.view, viewport.view.zoom)
-    }
-  }, [viewport.view, map.recenter, map.state])
+
   useEffect(() => {
     if (
       pendingRecovery.current === undefined ||
@@ -201,34 +165,41 @@ export function FoodMap({ clientId }: Properties) {
     )
       return
     pendingRecovery.current = undefined
-    if (catalog.results.length > 0 && map.state === "ready") {
-      const mapRect = map.containerRef.current?.getBoundingClientRect()
-      const panelRect = sheet.panelRef.current?.getBoundingClientRect()
-      const panelOverlap =
-        mapRect && panelRect && window.matchMedia("(max-width: 899px)").matches
-          ? Math.min(mapRect.height, panelRect.height)
-          : 0
-      map.fitBounds(
+    const mapRect = map.containerRef.current?.getBoundingClientRect()
+    const panelRect = sheet.panelRef.current?.getBoundingClientRect()
+    const panelOverlap =
+      mapRect && panelRect && window.matchMedia(compactSheetQuery).matches
+        ? Math.min(mapRect.height, panelRect.height)
+        : 0
+    if (catalog.results.length > 0 && map.state === "ready")
+      map.adapterRef.current?.fitBounds(
         catalog.results.map((result) => result.place),
         { top: 24, right: 24, bottom: Math.max(24, panelOverlap + 12), left: 24 },
       )
-    }
     setTrayExpanded(true)
     setFocusRecoveredResults(true)
-  }, [catalog.failed, catalog.loading, catalog.results, map, sheet.panelRef, viewport.region])
+  }, [
+    catalog.failed,
+    catalog.loading,
+    catalog.results,
+    map.adapterRef,
+    map.containerRef,
+    map.state,
+    sheet.panelRef,
+    viewport.region,
+  ])
   useEffect(() => {
     if (!focusRecoveredResults || !trayExpanded) return
     const timer = window.setTimeout(() => {
-      const target = window.matchMedia("(max-width: 899px)").matches
-        ? document.querySelector<HTMLButtonElement>(
-            "[data-testid='food-map-drawer-handle'] button:first-child",
-          )
+      const target = window.matchMedia(compactSheetQuery).matches
+        ? document.querySelector<HTMLElement>(DRAWER_TOGGLE)
         : resultsHeading.current
       target?.focus({ preventScroll: true })
       setFocusRecoveredResults(false)
     }, 300)
     return () => window.clearTimeout(timer)
   }, [focusRecoveredResults, trayExpanded])
+
   const selectRecoveryRegion = (region: DiscoveryRegionDto): void => {
     pendingRecovery.current = region.id
     setRecoveryOpen(false)
@@ -236,8 +207,8 @@ export function FoodMap({ clientId }: Properties) {
     setSelectedId(undefined)
   }
   const openOutsideResults = (): void => {
-    const onlyRegion = outsideRegions.length === 1 ? outsideRegions[0] : undefined
-    if (onlyRegion) {
+    const [onlyRegion, ...others] = outsideRegions
+    if (onlyRegion && others.length === 0) {
       selectRecoveryRegion(onlyRegion)
       return
     }
@@ -245,39 +216,26 @@ export function FoodMap({ clientId }: Properties) {
     setTrayExpanded(true)
     window.requestAnimationFrame(() => recoveryHeading.current?.focus({ preventScroll: true }))
   }
-  const chooseRegion = (id: string): void => {
-    const regionBounds = catalog.regions?.regions.find((entry) => entry.id === id)?.bounds
-    viewport.chooseRegion(id, regionBounds)
-    setSelectedId(undefined)
-  }
-  const changeQuery = (value: string): void => {
+  const leaveCurrentResults = (): void => {
     viewport.interact()
-    analytics.searchIntentChanged(value)
-    setQuery(value)
     setSelectedId(undefined)
     setRecoveryOpen(false)
     pendingRecovery.current = undefined
+  }
+  const changeQuery = (value: string): void => {
+    leaveCurrentResults()
+    setQuery(value)
     setTrayExpanded(true)
   }
   const changeFilter = (value: DiscoveryFilter): void => {
-    viewport.interact()
+    leaveCurrentResults()
     setFilter(value)
-    setSelectedId(undefined)
-    setRecoveryOpen(false)
-    pendingRecovery.current = undefined
-    analytics.filterSelected(value)
+    captureProductAnalytics({ event: "filter_selected", properties: { tag: value } })
   }
-  const changeIngredient = (value: DiscoveryIngredientFilter): void => {
-    viewport.interact()
-    setIngredient(value)
-    setSelectedId(undefined)
-    setRecoveryOpen(false)
-    pendingRecovery.current = undefined
-  }
+
   useEffect(() => {
     if (selectedPlace !== undefined) detailTitle.current?.focus({ preventScroll: true })
   }, [selectedPlace])
-
   useEffect(() => {
     if (selectedPlace === undefined) return
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -288,55 +246,39 @@ export function FoodMap({ clientId }: Properties) {
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [closePlace, selectedPlace])
-
   useEffect(() => {
     if (selectedPlace !== undefined || pendingReturn.current === undefined) return
-    const { element, origin, placeId, queryKey: returnQueryKey, scrollTop } = pendingReturn.current
+    const { origin, placeId, scrollTop, trigger, ...returned } = pendingReturn.current
     pendingReturn.current = undefined
-    const listResult = document.querySelector<HTMLElement>(
-      `[data-food-map-place-id="${CSS.escape(placeId)}"]`,
-    )
-    const isVisible = (target: HTMLElement | null): target is HTMLElement =>
-      target?.isConnected === true &&
-      target.getClientRects().length > 0 &&
-      getComputedStyle(target).visibility !== "hidden"
-    let settleFrame: number | undefined
-    const frame = window.requestAnimationFrame(() => {
-      const target = origin === "list" ? listResult : element
+    let frame = window.requestAnimationFrame(() => {
+      const target =
+        origin === "list"
+          ? document.querySelector(`[data-food-map-place-id="${CSS.escape(placeId)}"]`)
+          : trigger
       const visibleTarget = isVisible(target)
         ? target
-        : document.querySelector<HTMLElement>("[data-testid='food-map-drawer-handle'] button")
-      ;(visibleTarget ?? document.querySelector<HTMLElement>("input[type='search']"))?.focus({
-        preventScroll: true,
-      })
-      if (origin === "list" && returnQueryKey === queryKey) {
-        settleFrame = window.requestAnimationFrame(() => {
+        : document.querySelector<HTMLElement>(DRAWER_TOGGLE)
+      visibleTarget?.focus({ preventScroll: true })
+      if (origin === "list" && returned.queryKey === queryKey)
+        frame = window.requestAnimationFrame(() => {
           if (resultsScroll.current) resultsScroll.current.scrollTop = scrollTop
         })
-      }
     })
-    return () => {
-      window.cancelAnimationFrame(frame)
-      if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
-    }
+    return () => window.cancelAnimationFrame(frame)
   }, [queryKey, selectedPlace])
 
   return (
     <section aria-label="건강식 지도" className={styles["shell"]}>
       <ApplicationMasthead
-        compact
         action={
           <>
-            <AnalyticsSettings onOptIn={analytics.mapViewed} />
+            <AnalyticsSettings onOptIn={captureMapView} />
             <Link className={styles["suggestAction"]} href="/suggest">
-              <PlusIcon />
+              <Icon name="plus" />
               <span>제안하기</span>
             </Link>
           </>
         }
-        context="나를 위한 한 끼"
-        description="잘 먹고 싶은 날, 가까운 곳부터 둘러봐요."
-        title="건강식 지도"
       />
       <div className={styles["exploreHeader"]}>
         <FoodMapSearchControls query={query} onQueryChange={changeQuery} />
@@ -353,10 +295,10 @@ export function FoodMap({ clientId }: Properties) {
             pending={map.state === "ready" && viewport.pending}
             onArea={() => {
               viewport.applyArea()
-              analytics.searchAreaApplied()
+              captureProductAnalytics({ event: "search_area_applied", properties: {} })
             }}
-            outsideCount={canRecover ? outsideCount : undefined}
-            onOutside={canRecover ? openOutsideResults : undefined}
+            outsideCount={outsideCount}
+            onOutside={openOutsideResults}
           />
           <section
             ref={sheet.panelRef}
@@ -380,7 +322,6 @@ export function FoodMap({ clientId }: Properties) {
                   key={selectedResult.place.id}
                   expanded={trayExpanded}
                   onClose={closePlace}
-                  onDirectionsOpen={analytics.directionsOpened}
                   result={selectedResult}
                   titleRef={detailTitle}
                 />
@@ -391,11 +332,14 @@ export function FoodMap({ clientId }: Properties) {
                   sortBasis={catalog.sortBasis}
                   sortOrigin={catalog.sortOrigin}
                   filter={filter}
-                  ingredient={ingredient}
-                  onIngredientChange={changeIngredient}
                   onFilterChange={changeFilter}
                   onClearArea={
-                    viewport.bounds || viewport.region ? () => chooseRegion("") : undefined
+                    viewport.bounds || viewport.region
+                      ? () => {
+                          viewport.chooseRegion("")
+                          setSelectedId(undefined)
+                        }
+                      : undefined
                   }
                   onQueryChange={changeQuery}
                   onSelect={(placeId, trigger) => openPlace(placeId, "list", trigger)}
@@ -404,18 +348,16 @@ export function FoodMap({ clientId }: Properties) {
                   failed={catalog.failed}
                   onRetry={catalog.retry}
                   onLoadMore={catalog.loadMore}
-                  results={visibleResults}
+                  results={catalog.results}
                   query={query}
-                  emptyHeadingRef={emptyHeading}
                   recovery={
-                    empty && (recoveryOpen || catalog.regionsFailed || catalog.regionsLoading) ? (
+                    empty && (recoveryOpen || catalog.regionsStatus !== "ready") ? (
                       <FoodMapAreaRecovery
-                        failed={catalog.regionsFailed}
                         headingRef={recoveryHeading}
-                        loading={catalog.regionsLoading}
                         onRetry={catalog.retryRegions}
                         onSelect={selectRecoveryRegion}
                         regions={outsideRegions}
+                        status={catalog.regionsStatus}
                       />
                     ) : undefined
                   }

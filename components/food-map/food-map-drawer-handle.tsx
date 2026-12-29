@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react"
 
-import { ChevronDownIcon, XIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import styles from "./food-map-drawer-handle.module.css"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
 
@@ -20,8 +20,8 @@ type Properties = {
     | "onPointerUp"
   >
   readonly onClose: () => void
-  readonly selectedName?: string | undefined
-  readonly selectedStoreOnly?: boolean | undefined
+  readonly selectedName: string | undefined
+  readonly selectedStoreOnly: boolean
 }
 export function FoodMapDrawerHandle({
   count,
@@ -60,7 +60,7 @@ export function FoodMapDrawerHandle({
             <b>{loading ? <FoodMapLoadingStatus label="찾는 중" /> : `${count}곳`}</b>
           </span>
         )}
-        <ChevronDownIcon />
+        <Icon name="chevron-down" />
       </button>
       {selectedName ? (
         <button
@@ -70,7 +70,7 @@ export function FoodMapDrawerHandle({
           onClick={onClose}
           type="button"
         >
-          <XIcon />
+          <Icon name="x" />
         </button>
       ) : null}
     </div>

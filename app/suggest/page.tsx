@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { SuggestionForm } from "../../components/suggestions/suggestion-form"
 import styles from "../../components/suggestions/suggestion-form.module.css"
-import { ArrowLeftIcon } from "../../components/ui/health-map-icons"
+import { Icon } from "../../components/ui/health-map-icons"
 import type { DiscoveryPlaceDto } from "../../lib/discovery/dto"
 import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { DiscoveryReadError, getDiscoveryPlace } from "../../lib/discovery/server"
@@ -48,7 +48,7 @@ export default async function SuggestPage({
       <div className={styles["container"]}>
         <nav aria-label="제안 페이지" className={styles["topbar"]}>
           <Link href="/">
-            <ArrowLeftIcon />
+            <Icon name="arrow-left" />
             <span>지도로 돌아가기</span>
           </Link>
           <span>건강식 지도</span>

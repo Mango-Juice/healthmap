@@ -42,8 +42,3 @@
   line-height: var(--hm-leading-tight);
   overflow-wrap: anywhere;
 }
-
-.alert > button {
-  grid-column: 2;
-  justify-self: start;
-}
