@@ -176,12 +176,34 @@ test("showing a card in the collapsed sheet does not push the app off the screen
   page,
 }) => {
   await openMap(page, MOBILE)
-  const before = await search(page).boundingBox()
+  const positions = async () => [
+    await search(page).boundingBox(),
+    await page.getByTestId("food-map-stage").boundingBox(),
+  ]
+  const before = await positions()
   await placeCards(page)
     .first()
     .evaluate((card) => card.scrollIntoView())
-  expect(await search(page).boundingBox()).toEqual(before)
+  expect(await positions()).toEqual(before)
 })
+
+for (const viewport of [DESKTOP, MOBILE]) {
+  test(`images below the visible results load early at width ${viewport.width}`, async ({
+    page,
+  }) => {
+    await openMap(page, viewport)
+    const images = placeCards(page).locator("img")
+    await expect(images.last()).not.toBeInViewport()
+
+    await expect
+      .poll(() =>
+        images.evaluateAll((all) =>
+          all.every((image) => image instanceof HTMLImageElement && image.naturalWidth > 0),
+        ),
+      )
+      .toBe(true)
+  })
+}
 
 test("rapid open and close cycles focus the title, then the visible card, without errors", async ({
   page,

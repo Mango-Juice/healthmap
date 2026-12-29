@@ -4,8 +4,7 @@
   color: var(--hm-ink);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  /* Unlike hidden, clip also stops the browser from scrolling the shell to reveal the sheet. */
-  overflow: clip;
+  overflow: hidden;
 }
 
 .workspace {
@@ -92,8 +91,15 @@
 }
 
 @media (max-width: 899px) {
+  /*
+   * A lowered sheet hangs below the workspace, and the browser may scroll a hidden overflow to
+   * reveal it. In a reversed column nothing below the edge can be scrolled to. "overflow: clip"
+   * would prevent that too, but it stops images further down the list from loading early.
+   */
   .workspace {
-    display: block;
+    display: flex;
+    flex-direction: column-reverse;
+    overflow: hidden;
   }
 
   .map {
