@@ -167,6 +167,20 @@ describe("discovery request budget", () => {
     await failed
   })
 
+  it("stops listening for cancellation once a read has settled", async () => {
+    const added = vi.spyOn(EventTarget.prototype, "addEventListener")
+    const removed = vi.spyOn(EventTarget.prototype, "removeEventListener")
+    const client = rpcClient()
+    const reader = createCachedDiscoveryReader(client, "synthetic-provider", { cache: passthrough })
+
+    await reader.query(query, new AbortController().signal)
+
+    const listeners = (calls: typeof added.mock.calls | typeof removed.mock.calls) =>
+      calls.filter(([type]) => type === "abort").map(([, listener]) => listener)
+    expect(listeners(added.mock.calls)).not.toEqual([])
+    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
+  })
+
   it("reads nothing for a caller that already cancelled", async () => {
     const client = rpcClient()
     const reader = createCachedDiscoveryReader(client, "synthetic-provider", { cache: passthrough })

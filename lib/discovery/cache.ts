@@ -29,6 +29,7 @@ type StateEntry = { readonly deadline: number; readonly state: DiscoveryState }
 type QueryEnvelope = z.infer<
   (typeof DiscoveryQueryEnvelopeSchemas)[keyof typeof DiscoveryQueryEnvelopeSchemas]
 >
+/** `envelope` is the first query's own answer, which then needs no request of its own. */
 type Start = { readonly entry: StateEntry; readonly envelope?: QueryEnvelope }
 type Envelope = DiscoveryState & { readonly data: { readonly catalogVersion: string } | null }
 
@@ -77,6 +78,15 @@ const stateDuration = ({ evaluatedAt, nextBoundary }: DiscoveryState): number =>
     ? MAXIMUM_STATE_AGE_MILLISECONDS
     : Math.min(MAXIMUM_STATE_AGE_MILLISECONDS, Date.parse(nextBoundary) - Date.parse(evaluatedAt))
 
+/**
+ * A cached answer is only safe for the catalog state (release and epoch) it was read under.
+ *
+ * - First query: no state is known, so one query goes out without it and its answer brings both.
+ *   Other reads that arrive meanwhile wait for that state.
+ * - State known: it is part of the cache key and of every request until its deadline.
+ * - Stale: when the deadline passes or the database reports another state, the read forgets the
+ *   state, fetches it again, and tries once more without the cache.
+ */
 export const createCachedDiscoveryReader = (
   client: DiscoveryRpcClient,
   providerIdentity: string,
@@ -136,7 +146,6 @@ export const createCachedDiscoveryReader = (
     }
   }
 
-  // The first query returns its state and data together.
   const startInitialQuery = (query: DiscoveryQuery, key: string): Promise<Start> => {
     const requestStart = clock.now()
     const promise = client.query(query).then((raw) => {
@@ -172,11 +181,11 @@ export const createCachedDiscoveryReader = (
     if (callerSignal?.aborted) throw new DiscoveryReadError("cancelled")
     const total = AbortSignal.timeout(TOTAL_TIMEOUT_MILLISECONDS)
     const signal = callerSignal ? AbortSignal.any([callerSignal, total]) : total
+    let abort = (): void => undefined
     const aborted = new Promise<never>((_resolve, reject) => {
-      const abort = () =>
-        reject(new DiscoveryReadError(callerSignal?.aborted ? "cancelled" : "timeout"))
-      signal.addEventListener("abort", abort, { once: true })
+      abort = () => reject(new DiscoveryReadError(callerSignal?.aborted ? "cancelled" : "timeout"))
     })
+    signal.addEventListener("abort", abort, { once: true })
     const withinBudget = <Result>(promise: Promise<Result>) => Promise.race([aborted, promise])
 
     const attempt = async (current: Start, useCache: boolean): Promise<Value["data"]> => {
@@ -205,7 +214,9 @@ export const createCachedDiscoveryReader = (
     } catch (error) {
       if (!hasKind(error, "stale_state")) throw error
       stateEntry = undefined
-      return attempt({ entry: await withinBudget(readState()) }, false)
+      return await attempt({ entry: await withinBudget(readState()) }, false)
+    } finally {
+      signal.removeEventListener("abort", abort)
     }
   }
 
