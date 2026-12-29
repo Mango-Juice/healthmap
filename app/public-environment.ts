@@ -37,7 +37,8 @@ export const parsePublicEnvironment = (
   }
 }
 
-export const parseDevelopmentPublicEnvironment = (environment: PublicEnvironment) =>
+/** Only local development with an explicit opt-in may read a loopback database. */
+export const parseCatalogEnvironment = (environment: PublicEnvironment) =>
   parsePublicEnvironment(
     environment,
     environment["NODE_ENV"] === "development" &&
@@ -48,5 +49,6 @@ export const allowsPlaywrightLoopback = (environment: PublicEnvironment): boolea
   environment["NEXT_PUBLIC_PLAYWRIGHT_TEST"] === "1" &&
   environment["NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK"] === "1"
 
-export const parsePlaywrightPublicEnvironment = (environment: PublicEnvironment) =>
+/** Only the browser tests may use a loopback site or analytics address. */
+export const parseSiteEnvironment = (environment: PublicEnvironment) =>
   parsePublicEnvironment(environment, allowsPlaywrightLoopback(environment))

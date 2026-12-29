@@ -1,5 +1,5 @@
 .shell {
-  block-size: 100dvb;
+  block-size: var(--hm-viewport-block);
   background: var(--hm-canvas);
   color: var(--hm-ink);
   display: grid;

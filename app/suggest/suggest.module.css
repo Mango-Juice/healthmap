@@ -1,5 +1,5 @@
 .page {
-  min-block-size: 100dvb;
+  min-block-size: var(--hm-viewport-block);
   color: var(--hm-ink);
   background: var(--hm-canvas);
   overflow-wrap: anywhere;

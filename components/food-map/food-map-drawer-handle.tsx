@@ -24,11 +24,8 @@ type Properties = {
   readonly selectedStoreOnly: boolean
 }
 
-const TEST_ID = "food-map-drawer-handle"
-
 /** The toggle stays visible in every sheet state, so focus can always return to it. */
-export const findDrawerToggle = () =>
-  document.querySelector<HTMLElement>(`[data-testid="${TEST_ID}"] button`)
+export const findDrawerToggle = () => document.querySelector<HTMLElement>("[data-drawer-toggle]")
 
 export function FoodMapDrawerHandle({
   count,
@@ -46,12 +43,13 @@ export function FoodMapDrawerHandle({
       className={styles["bar"]}
       data-expanded={expanded}
       data-selected={Boolean(selectedName)}
-      data-testid={TEST_ID}
+      data-testid="food-map-drawer-handle"
     >
       <button
         {...toggleProps}
         className={styles["toggle"]}
         aria-controls="food-map-panel-content"
+        data-drawer-toggle
         aria-expanded={expanded}
         aria-busy={loading}
         aria-label={label}

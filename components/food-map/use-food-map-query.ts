@@ -7,7 +7,7 @@ import {
   DiscoveryRegionsResponseSchema,
 } from "../../lib/discovery/dto"
 import type { DiscoveryFilter } from "../../lib/discovery/menu-selection"
-import { normalizeDiscoveryQuery } from "../../lib/domain/discovery"
+import { normalizeDiscoveryQuery } from "../../lib/discovery/query-contract"
 import type { ViewportBounds } from "../../lib/domain/geo"
 import { loadResource } from "../../lib/http/load-resource"
 

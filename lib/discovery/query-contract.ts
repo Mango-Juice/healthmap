@@ -37,6 +37,10 @@ export const DiscoveryQuerySchema = z
     if (query.mode === "regions" && query.cursor !== undefined)
       context.addIssue({ code: "custom", message: "Regions do not paginate" })
   })
+/** Spellings that find the same places share one cache entry and count as one search. */
+export const normalizeDiscoveryQuery = (query: string): string =>
+  query.normalize("NFKC").toLocaleLowerCase("en-US").trim().replaceAll(/\s+/gu, " ")
+
 export type DiscoveryQuery = z.infer<typeof DiscoveryQuerySchema>
 export const parseDiscoveryQuery = (params: URLSearchParams) => {
   const entries = Array.from(params.entries())

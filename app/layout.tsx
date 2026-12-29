@@ -3,12 +3,12 @@ import type { ReactNode } from "react"
 
 import { getSiteUrl } from "../lib/site-url"
 import { AnalyticsBootstrap } from "./analytics-bootstrap"
-import { parsePlaywrightPublicEnvironment } from "./public-environment"
+import { parseSiteEnvironment } from "./public-environment"
 
 import "./globals.css"
 
 const siteUrl = getSiteUrl()
-const { analytics } = parsePlaywrightPublicEnvironment({
+const { analytics } = parseSiteEnvironment({
   NEXT_PUBLIC_PLAYWRIGHT_TEST: process.env["NEXT_PUBLIC_PLAYWRIGHT_TEST"],
   NEXT_PUBLIC_POSTHOG_HOST: process.env["NEXT_PUBLIC_POSTHOG_HOST"],
   NEXT_PUBLIC_POSTHOG_KEY: process.env["NEXT_PUBLIC_POSTHOG_KEY"],

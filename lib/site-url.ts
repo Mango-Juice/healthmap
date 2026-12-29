@@ -1,7 +1,7 @@
-import { parsePlaywrightPublicEnvironment } from "../app/public-environment"
+import { parseSiteEnvironment } from "../app/public-environment"
 
 export const getSiteUrl = (): string | null => {
-  const { siteUrl } = parsePlaywrightPublicEnvironment({
+  const { siteUrl } = parseSiteEnvironment({
     NEXT_PUBLIC_PLAYWRIGHT_TEST: process.env["NEXT_PUBLIC_PLAYWRIGHT_TEST"],
     NEXT_PUBLIC_SITE_URL: process.env["NEXT_PUBLIC_SITE_URL"],
     NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK: process.env["NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK"],

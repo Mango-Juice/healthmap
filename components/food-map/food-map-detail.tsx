@@ -10,9 +10,9 @@ import {
   type DiscoveryPlaceDto,
   type DiscoveryPlaceResultDto,
 } from "../../lib/discovery/dto"
+import { selectDiscoveryMedia } from "../../lib/discovery/media"
 import { presentDiscoveryMenuName } from "../../lib/discovery/menu-selection"
 import { buildDirectionsUrl, buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
-import { selectDiscoveryMedia } from "../../lib/discovery/projection"
 import { loadResource } from "../../lib/http/load-resource"
 import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
@@ -34,6 +34,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
   const { place } = result
   const [detail, setDetail] = useState<DiscoveryDetailResponse | "loading" | "failed">("loading")
   const [detailAttempt, setDetailAttempt] = useState(0)
+  // The server ignores `attempt`; a changed address is what loads the detail again.
   const detailRequestUrl = `/api/places/${encodeURIComponent(place.id)}?attempt=${detailAttempt}`
   useEffect(() => {
     setDetail("loading")

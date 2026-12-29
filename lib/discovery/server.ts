@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { parseDevelopmentPublicEnvironment } from "../../app/public-environment"
+import { parseCatalogEnvironment } from "../../app/public-environment"
 import type { PlaceId } from "../domain/contracts"
 import { createCachedDiscoveryReader, getDiscoveryProviderIdentity } from "./cache"
 import { DiscoveryReadError, type DiscoveryReader, type DiscoveryRpcClient } from "./contracts"
@@ -89,7 +89,7 @@ let configuredReader: DiscoveryReader | undefined
 
 const runtimeReader = (): DiscoveryReader => {
   if (configuredReader !== undefined) return configuredReader
-  const endpoint = parseDevelopmentPublicEnvironment({
+  const endpoint = parseCatalogEnvironment({
     HEALTHMAP_ALLOW_LOCAL_DISCOVERY: process.env["HEALTHMAP_ALLOW_LOCAL_DISCOVERY"],
     NODE_ENV: process.env["NODE_ENV"],
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"],

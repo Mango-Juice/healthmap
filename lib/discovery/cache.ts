@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { unstable_cache } from "next/cache"
 import type { z } from "zod"
-import { normalizeDiscoveryQuery } from "../domain/discovery"
 import {
   DiscoveryDetailEnvelopeSchema,
   DiscoveryQueryEnvelopeSchemas,
@@ -12,7 +11,7 @@ import {
   type DiscoveryState,
   DiscoveryStateSchema,
 } from "./contracts"
-import type { DiscoveryQuery } from "./query-contract"
+import { type DiscoveryQuery, normalizeDiscoveryQuery } from "./query-contract"
 
 const MAXIMUM_STATE_AGE_MILLISECONDS = 60_000
 // The browser keeps its own 10 second budget across the request and one retry.

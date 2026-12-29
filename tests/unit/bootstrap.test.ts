@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
-  parseDevelopmentPublicEnvironment,
-  parsePlaywrightPublicEnvironment,
+  parseCatalogEnvironment,
   parsePublicEnvironment,
+  parseSiteEnvironment,
 } from "../../app/public-environment"
 
 const loopbackAnalytics = {
@@ -24,10 +24,10 @@ describe("public environment", () => {
     const rejected = { analytics: null, invalid: ["NEXT_PUBLIC_POSTHOG_HOST"] }
     expect(parsePublicEnvironment(loopbackAnalytics)).toMatchObject(rejected)
     expect(
-      parsePlaywrightPublicEnvironment({ ...loopbackAnalytics, NEXT_PUBLIC_PLAYWRIGHT_TEST: "1" }),
+      parseSiteEnvironment({ ...loopbackAnalytics, NEXT_PUBLIC_PLAYWRIGHT_TEST: "1" }),
     ).toMatchObject(rejected)
     expect(
-      parsePlaywrightPublicEnvironment({
+      parseSiteEnvironment({
         ...loopbackAnalytics,
         NEXT_PUBLIC_PLAYWRIGHT_TEST: "1",
         NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK: "1",
@@ -40,7 +40,7 @@ describe("public environment", () => {
     ["production", "http://127.0.0.1:54321", false],
     ["development", "http://catalog.example.test", false],
   ])("local discovery in %s with %s: %s", (NODE_ENV, url, accepted) => {
-    const { catalog } = parseDevelopmentPublicEnvironment({
+    const { catalog } = parseCatalogEnvironment({
       HEALTHMAP_ALLOW_LOCAL_DISCOVERY: "1",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-key",
       NEXT_PUBLIC_SUPABASE_URL: url,

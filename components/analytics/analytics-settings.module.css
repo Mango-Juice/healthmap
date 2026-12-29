@@ -44,7 +44,7 @@
     calc(100% - 2 * var(--hm-space-4))
   );
   inset-inline-end: var(--hm-space-4);
-  max-block-size: calc(100dvb - 2 * var(--hm-space-4));
+  max-block-size: calc(var(--hm-viewport-block) - 2 * var(--hm-space-4));
   overflow: auto;
   padding: var(--hm-space-4);
   position: fixed;
@@ -141,7 +141,7 @@
   color: var(--hm-ink);
   inline-size: min(var(--hm-copy-measure), calc(100% - 2 * var(--hm-space-4)));
   margin: auto;
-  max-block-size: calc(100dvb - 2 * var(--hm-space-4));
+  max-block-size: calc(var(--hm-viewport-block) - 2 * var(--hm-space-4));
   overflow: auto;
   padding: var(--hm-space-6);
   white-space: normal;
