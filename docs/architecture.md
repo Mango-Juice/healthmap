@@ -17,17 +17,7 @@
 
 데이터는 변경 불가능한(immutable) 릴리스 단위로 활성화됩니다. 읽기 응답은 릴리스와 유효 시각을
 함께 확인하며, 검증을 통과한 공개 응답만 제한된 캐시에 둘 수 있습니다. 릴리스가 바뀌거나 근거의
-유효 경계가 지나면 서버는 이전 응답을 재사용하지 않습니다. 이 설계는 최신성을 위한 경계이며,
-성능 수치나 운영 환경 검증을 대신하지 않습니다.
-
-```mermaid
-flowchart LR
-  Browser[Browser map] --> API[Bounded route handlers]
-  API --> Reader[Safe discovery reader]
-  Reader --> RPC[Public read RPC]
-  RPC --> Release[Active immutable release]
-  API --> Intake[Private suggestion intake]
-```
+유효 경계가 지나면 서버는 이전 응답을 재사용하지 않습니다.
 
 ## 외부 서비스
 
