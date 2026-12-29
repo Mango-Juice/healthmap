@@ -14,6 +14,7 @@ import styles from "./food-map-discovery.module.css"
 import { FoodMapDock } from "./food-map-dock"
 import { FoodMapDrawerHandle } from "./food-map-drawer-handle"
 import { FoodMapFilters } from "./food-map-filters"
+import { FoodMapNoMatches } from "./food-map-no-matches"
 import { FoodMapResults } from "./food-map-results"
 import { FoodMapSearchControls } from "./food-map-search-controls"
 import { useAreaRecovery } from "./use-area-recovery"
@@ -99,13 +100,15 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
       setTrayExpanded(false)
     },
   })
+  const outsideRegions = catalog.regions?.regions ?? []
   const recovery = useAreaRecovery({
-    catalog,
     chooseRegion: viewport.chooseRegion,
     clearSelection: selection.clear,
-    map,
+    fitPlaces: map.fitPlaces,
     panelRef: sheet.panelRef,
     region,
+    results: catalog.loading || catalog.failed ? undefined : catalog.results,
+    outsideRegions,
     setTrayExpanded,
     trayExpanded,
   })
@@ -208,10 +211,6 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
                   scrollRef={resultsScroll}
                   sortBasis={catalog.sortBasis}
                   sortOrigin={catalog.sortOrigin}
-                  filter={filter}
-                  onFilterChange={changeFilter}
-                  onClearArea={bounds || region ? searchWholeCountry : undefined}
-                  onQueryChange={changeQuery}
                   onSelect={(placeId, trigger) => openPlace(placeId, "list", trigger)}
                   total={catalog.total}
                   loading={catalog.loading}
@@ -219,17 +218,22 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
                   onRetry={catalog.retry}
                   onLoadMore={catalog.loadMore}
                   results={catalog.results}
-                  query={query}
-                  recovery={
+                  whenEmpty={
                     empty && (recovery.choosing || catalog.regionsStatus !== "ready") ? (
                       <FoodMapAreaRecovery
                         headingRef={recovery.regionsHeading}
                         onRetry={catalog.retryRegions}
                         onSelect={recovery.selectRegion}
-                        regions={recovery.regions}
+                        regions={outsideRegions}
                         status={catalog.regionsStatus}
                       />
-                    ) : undefined
+                    ) : (
+                      <FoodMapNoMatches
+                        onClearArea={bounds || region ? searchWholeCountry : undefined}
+                        onClearFilter={filter === "all" ? undefined : () => changeFilter("all")}
+                        onClearQuery={query ? () => changeQuery("") : undefined}
+                      />
+                    )
                   }
                 />
               )}

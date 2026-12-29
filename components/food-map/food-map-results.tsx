@@ -1,6 +1,5 @@
 import type { ReactNode, RefObject } from "react"
 import type { DiscoveryPlaceResultDto } from "../../lib/discovery/dto"
-import type { DiscoveryFilter } from "../../lib/discovery/menu-selection"
 import { ActionButton } from "../ui/health-map-primitives"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
 import { FoodMapResultCard, type ResultCardProperties } from "./food-map-result-card"
@@ -12,13 +11,9 @@ type Properties = Omit<ResultCardProperties, "result"> & {
   readonly failed: boolean
   readonly onRetry: () => void
   readonly onLoadMore: (() => void) | undefined
-  readonly filter: DiscoveryFilter
-  readonly onFilterChange: (filter: DiscoveryFilter) => void
-  readonly onQueryChange: (query: string) => void
-  readonly onClearArea: (() => void) | undefined
   readonly results: readonly DiscoveryPlaceResultDto[]
-  readonly query: string
-  readonly recovery: ReactNode | undefined
+  /** Shown when the search succeeded without a match. */
+  readonly whenEmpty: ReactNode
   readonly headingRef: RefObject<HTMLHeadingElement | null>
   readonly scrollRef: RefObject<HTMLElement | null>
 }
@@ -31,14 +26,9 @@ export function FoodMapResults({
   failed,
   onRetry,
   onLoadMore,
-  filter,
-  onFilterChange,
-  onQueryChange,
-  onClearArea,
   onSelect,
   results,
-  query,
-  recovery,
+  whenEmpty,
   headingRef,
   scrollRef,
 }: Properties) {
@@ -72,28 +62,7 @@ export function FoodMapResults({
           <FoodMapLoadingStatus label="장소를 찾고 있어요." />
         </div>
       )
-    if (recovery !== undefined) return recovery
-    return (
-      <div className={styles["empty"]} role="status">
-        <strong tabIndex={-1}>이 조건에서 찾은 곳이 없어요.</strong>
-        <span>검색어나 메뉴 조건을 바꿔보세요.</span>
-        {query ? (
-          <ActionButton onClick={() => onQueryChange("")} variant="secondary">
-            검색어 지우기
-          </ActionButton>
-        ) : null}
-        {onClearArea ? (
-          <ActionButton onClick={onClearArea} variant="secondary">
-            전체 지역에서 찾기
-          </ActionButton>
-        ) : null}
-        {filter !== "all" ? (
-          <ActionButton onClick={() => onFilterChange("all")} variant="secondary">
-            선택한 메뉴 조건 해제
-          </ActionButton>
-        ) : null}
-      </div>
-    )
+    return whenEmpty
   }
 
   return (

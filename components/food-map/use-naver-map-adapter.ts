@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { MapView } from "../../lib/domain/geo"
+import type { GeoPoint, MapView } from "../../lib/domain/geo"
 import {
   cancelNaverMapsLoad,
   createNaverMapAdapter,
@@ -10,8 +10,10 @@ import {
   subscribeToNaverMapsAuthFailure,
 } from "../../lib/map/adapter"
 import type { MapMarkerSpec } from "../../lib/map/marker-registry"
+import { compactSheetQuery } from "./use-food-map-sheet-motion"
 
 const READINESS_TIMEOUT_MS = 10_000
+const FIT_MARGIN = 24
 
 type Properties = {
   readonly clientId: string | undefined
@@ -92,5 +94,24 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     if (state === "ready") adapterRef.current?.syncMarkers(markers)
   }, [markers, state])
 
-  return { adapterRef, containerRef, load, state }
+  /** Shows every place within the part of the map that the sheet leaves uncovered. */
+  const fitPlaces = useCallback(
+    (places: readonly GeoPoint[], sheet: Element | null): void => {
+      const map = containerRef.current
+      if (state !== "ready" || !map || places.length === 0) return
+      const covered =
+        sheet && window.matchMedia(compactSheetQuery).matches
+          ? Math.min(map.getBoundingClientRect().height, sheet.getBoundingClientRect().height)
+          : 0
+      adapterRef.current?.fitBounds(places, {
+        top: FIT_MARGIN,
+        right: FIT_MARGIN,
+        bottom: Math.max(FIT_MARGIN, covered + FIT_MARGIN / 2),
+        left: FIT_MARGIN,
+      })
+    },
+    [state],
+  )
+
+  return { containerRef, fitPlaces, load, state }
 }

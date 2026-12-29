@@ -111,6 +111,28 @@ test("multiple outside regions require an explicit region choice", async ({ page
   await expect(collapseResults(page)).toBeFocused()
 })
 
+test("choosing the same outside region again opens and focuses the sheet again", async ({
+  page,
+  request,
+}) => {
+  const { catalog, first } = await fetchCatalog(request)
+  await serveOutsideRegion(page, { catalog, first }, "성수", "성수 건강식당", [
+    { id: "서울 성동구", count: 1, latitude: 37.5446, longitude: 127.0558 },
+  ])
+  // The region list can be newer than the places, so the chosen region may turn out empty.
+  await routeCatalog(page, "places", (route) => route.fulfill({ json: emptyPage(catalog) }))
+  await page.setViewportSize(NARROW)
+  await page.goto("/")
+  await search(page).fill("성수")
+  const outside = page.getByRole("button", { name: "현재 지도 밖 1곳 보기" })
+
+  for (const _choice of ["first", "again"]) {
+    await outside.click()
+    await expect(collapseResults(page)).toBeFocused()
+    await collapseResults(page).click()
+  }
+})
+
 test("no match anywhere and a failed region lookup stay distinct, and the lookup retries", async ({
   page,
   request,
