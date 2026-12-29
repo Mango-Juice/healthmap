@@ -2,14 +2,7 @@
 
 import { useId } from "react"
 import styles from "./analytics-settings.module.css"
-import { type AnalyticsConsentPreference, useAnalyticsConsent } from "./use-analytics-consent"
-
-type Properties = { readonly onOptIn?: (() => void) | undefined }
-
-export function PrivacyPreference({ onOptIn }: Properties) {
-  const preference = useAnalyticsConsent(onOptIn)
-  return <PrivacyPreferenceControl preference={preference} />
-}
+import type { AnalyticsConsentPreference } from "./use-analytics-consent"
 
 export function PrivacyPreferenceControl({
   preference,
