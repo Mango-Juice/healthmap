@@ -80,15 +80,25 @@ const serveLongList = async (page: Page) => {
   await servePlace(page, catalog, first, others)
 }
 
-/** Measures whichever element really scrolls the list, so a layout change cannot hide a miss. */
-const readListScroll = (page: Page) =>
-  page.getByRole("list", { name: "건강식 검색 결과" }).evaluate((list) => {
-    let scroller: Element | null = list
-    while (scroller && !["auto", "scroll"].includes(getComputedStyle(scroller).overflowY))
-      scroller = scroller.parentElement
-    if (scroller === null) throw new Error("The list has no scrolling ancestor")
-    return { scrollTop: scroller.scrollTop }
-  })
+/**
+ * The list position now, or at the next click, because clicking a card may itself scroll the list.
+ * Measures whichever element really scrolls, so a layout change cannot hide a miss.
+ */
+const listScrollTop = (page: Page, when: "now" | "at click") =>
+  page.evaluate((moment) => {
+    const read = (start: Element | null) => {
+      let scroller = start
+      while (scroller && !["auto", "scroll"].includes(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement
+      if (scroller === null) throw new Error("The list has no scrolling ancestor")
+      return scroller.scrollTop
+    }
+    if (moment === "now") return read(document.querySelector("[data-food-map-place-id]"))
+    return new Promise<number>((resolve) => {
+      const report = (event: Event) => resolve(read(event.target as Element))
+      document.addEventListener("click", report, { capture: true, once: true })
+    })
+  }, when)
 
 test("discovery, place actions, and suggestion context connect without sending anything", async ({
   page,
@@ -154,19 +164,17 @@ for (const viewport of [DESKTOP, { width: 1280, height: 580 }, MOBILE]) {
     await openMap(page, viewport)
     if (viewport === MOBILE) await expandResults(page).click()
     const card = placeCards(page).nth(20)
-    await card.scrollIntoViewIfNeeded()
-    const { scrollTop } = await readListScroll(page)
-    expect(scrollTop).toBeGreaterThan(viewport.height)
 
     for (const close of [
       () => page.keyboard.press("Escape"),
       () => (viewport === MOBILE ? closePlace(page) : leavePlace(page)).click(),
     ]) {
-      await card.click()
+      const [scrollTop] = await Promise.all([listScrollTop(page, "at click"), card.click()])
+      expect(scrollTop).toBeGreaterThan(viewport.height)
       await expect(placeCards(page)).toHaveCount(0)
       await close()
       await expect(card).toBeFocused()
-      await expect.poll(async () => (await readListScroll(page)).scrollTop).toBe(scrollTop)
+      await expect.poll(() => listScrollTop(page, "now")).toBe(scrollTop)
       await expect(card).toBeInViewport()
     }
   })
@@ -269,7 +277,7 @@ test("only the results panel scrolls on desktop", async ({ page }) => {
   const before = await title.boundingBox()
   await placeCards(page).last().scrollIntoViewIfNeeded()
 
-  expect((await readListScroll(page)).scrollTop).toBeGreaterThan(0)
+  expect(await listScrollTop(page, "now")).toBeGreaterThan(0)
   expect(await title.boundingBox()).toEqual(before)
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
