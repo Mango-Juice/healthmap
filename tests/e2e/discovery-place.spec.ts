@@ -180,20 +180,26 @@ for (const viewport of [DESKTOP, { width: 1280, height: 580 }, MOBILE]) {
   })
 }
 
-test("showing a card in the collapsed sheet does not push the app off the screen", async ({
-  page,
-}) => {
-  await openMap(page, MOBILE)
-  const positions = async () => [
-    await search(page).boundingBox(),
-    await page.getByTestId("food-map-stage").boundingBox(),
-  ]
-  const before = await positions()
-  await placeCards(page)
-    .first()
-    .evaluate((card) => card.scrollIntoView())
-  expect(await positions()).toEqual(before)
-})
+for (const engine of ["this browser", "a browser that scrolls reversed columns"]) {
+  test(`showing a card in the collapsed sheet does not push the app off the screen in ${engine}`, async ({
+    page,
+  }) => {
+    await openMap(page, MOBILE)
+    const stage = page.getByTestId("food-map-stage")
+    // WebKit can scroll to what hangs below a reversed column, as any browser can in a plain one.
+    if (engine !== "this browser")
+      await stage.evaluate((map) =>
+        map.parentElement?.style.setProperty("flex-direction", "column"),
+      )
+    const positions = async () => [await search(page).boundingBox(), await stage.boundingBox()]
+    const before = await positions()
+    await placeCards(page)
+      .first()
+      .evaluate((card) => card.scrollIntoView())
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    expect(await positions()).toEqual(before)
+  })
+}
 
 for (const viewport of [DESKTOP, MOBILE]) {
   test(`images below the visible results load early at width ${viewport.width}`, async ({

@@ -167,7 +167,13 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
         <FoodMapSearchControls query={query} onQueryChange={changeQuery} />
         <FoodMapFilters onSelect={changeFilter} selected={filter} />
       </div>
-      <div className={styles["workspace"]}>
+      <div
+        className={styles["workspace"]}
+        // Showing a card or focusing one must not scroll the map away: see the workspace styles.
+        onScroll={(event) => {
+          event.currentTarget.scrollTop = 0
+        }}
+      >
         <div className={styles["panelStack"]} ref={sheet.stackRef}>
           <FoodMapDock
             emptyHint={empty ? emptyHint : undefined}

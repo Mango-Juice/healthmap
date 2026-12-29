@@ -93,8 +93,9 @@
 @media (max-width: 899px) {
   /*
    * A lowered sheet hangs below the workspace, and the browser may scroll a hidden overflow to
-   * reveal it. In a reversed column nothing below the edge can be scrolled to. "overflow: clip"
-   * would prevent that too, but it stops images further down the list from loading early.
+   * reveal it. Chromium and Firefox cannot scroll below the edge of a reversed column. WebKit can,
+   * so the workspace also undoes any scroll. "overflow: clip" would prevent it everywhere, but it
+   * stops images further down the list from loading early.
    */
   .workspace {
     display: flex;
