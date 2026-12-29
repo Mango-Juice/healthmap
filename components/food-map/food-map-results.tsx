@@ -20,7 +20,7 @@ type Properties = Omit<ResultCardProperties, "result"> & {
   readonly query: string
   readonly recovery: ReactNode | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
-  readonly scrollRef: RefObject<HTMLDivElement | null>
+  readonly scrollRef: RefObject<HTMLElement | null>
 }
 
 export function FoodMapResults({
@@ -97,7 +97,7 @@ export function FoodMapResults({
   }
 
   return (
-    <section className={styles["results"]}>
+    <section className={styles["results"]} ref={scrollRef}>
       <header className={styles["resultsHeader"]}>
         <h2 className={styles["resultsTitle"]} ref={headingRef} tabIndex={-1}>
           검색 결과
@@ -108,27 +108,25 @@ export function FoodMapResults({
           </output>
         </div>
       </header>
-      <div className={styles["scrollBody"]} ref={scrollRef}>
-        {renderBody()}
-        {failed && results.length > 0 ? (
-          <div className={styles["pagination"]} role="alert">
-            <span>다음 장소를 불러오지 못했어요.</span>
-            <ActionButton onClick={onRetry} variant="secondary">
-              장소 다시 불러오기
-            </ActionButton>
-          </div>
-        ) : null}
-        {onLoadMore && !failed ? (
-          <div className={styles["pagination"]}>
-            <ActionButton onClick={onLoadMore} disabled={loading} variant="secondary">
-              {loading ? <FoodMapLoadingStatus label="불러오는 중" /> : "장소 더 보기"}
-            </ActionButton>
-            <span>
-              {total}곳 중 {results.length}곳 표시
-            </span>
-          </div>
-        ) : null}
-      </div>
+      {renderBody()}
+      {failed && results.length > 0 ? (
+        <div className={styles["pagination"]} role="alert">
+          <span>다음 장소를 불러오지 못했어요.</span>
+          <ActionButton onClick={onRetry} variant="secondary">
+            장소 다시 불러오기
+          </ActionButton>
+        </div>
+      ) : null}
+      {onLoadMore && !failed ? (
+        <div className={styles["pagination"]}>
+          <ActionButton onClick={onLoadMore} disabled={loading} variant="secondary">
+            {loading ? <FoodMapLoadingStatus label="불러오는 중" /> : "장소 더 보기"}
+          </ActionButton>
+          <span>
+            {total}곳 중 {results.length}곳 표시
+          </span>
+        </div>
+      ) : null}
     </section>
   )
 }

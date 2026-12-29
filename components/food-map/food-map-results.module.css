@@ -1,8 +1,7 @@
 .results {
   block-size: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--hm-surface-subtle);
 }
 
@@ -40,12 +39,6 @@
   font-size: var(--hm-type-label);
   font-weight: var(--hm-weight-action);
   padding: var(--hm-space-1) var(--hm-space-3);
-}
-
-.scrollBody {
-  min-block-size: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .list {
@@ -87,14 +80,15 @@
   }
 }
 
-@media (max-width: 899px), (max-height: 600px) {
+/* A short window needs the height for results, so there the header scrolls away with them. */
+@media (min-width: 900px) and (min-height: 601px) {
   .results {
-    display: block;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    scroll-padding-block-start: calc(2 * var(--hm-space-12) + var(--hm-space-2));
   }
 
-  .results > .scrollBody {
-    overflow: visible;
+  .resultsHeader {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
   }
 }

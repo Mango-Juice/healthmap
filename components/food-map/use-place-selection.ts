@@ -15,7 +15,7 @@ type Properties = {
   /** Changes whenever the listed places may differ, which makes a saved scroll position stale. */
   readonly queryKey: string
   readonly results: readonly DiscoveryPlaceResultDto[]
-  readonly resultsScroll: RefObject<HTMLDivElement | null>
+  readonly resultsScroll: RefObject<HTMLElement | null>
   readonly setTrayExpanded: (expanded: boolean) => void
 }
 

@@ -67,6 +67,29 @@ const serveMenus = async (page: Page, count: number) => {
   return result
 }
 
+const serveLongList = async (page: Page) => {
+  const { catalog, first } = await fetchCatalog(page.request)
+  const others = Array.from({ length: 29 }, (_, index) => ({
+    ...first,
+    place: {
+      ...first.place,
+      id: `30000000-0000-4000-8000-${String(index).padStart(12, "0")}` as typeof first.place.id,
+      name: `검증 식당 ${index + 2}`,
+    },
+  }))
+  await servePlace(page, catalog, first, others)
+}
+
+/** Measures whichever element really scrolls the list, so a layout change cannot hide a miss. */
+const readListScroll = (page: Page) =>
+  page.getByRole("list", { name: "건강식 검색 결과" }).evaluate((list) => {
+    let scroller: Element | null = list
+    while (scroller && !["auto", "scroll"].includes(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement
+    if (scroller === null) throw new Error("The list has no scrolling ancestor")
+    return { scrollTop: scroller.scrollTop }
+  })
+
 test("discovery, place actions, and suggestion context connect without sending anything", async ({
   page,
 }) => {
@@ -107,54 +130,47 @@ test("discovery, place actions, and suggestion context connect without sending a
   expect(sent).toEqual([])
 })
 
-test("results restore their exact reading position and detail actions precede long menus", async ({
-  page,
-}) => {
+test("detail actions precede long menus, which open three at a time", async ({ page }) => {
   const { place } = await serveMenus(page, 5)
   await openMap(page, { width: 375, height: 640 })
   await expandResults(page).click()
-  await page.addStyleTag({
-    content:
-      "section[aria-label='건강식 검색 결과'] [class*='scrollBody'] { block-size: 120px !important; min-block-size: 0 !important; overflow-y: auto !important; }",
-  })
-  const listBody = page.locator("section[aria-label='건강식 검색 결과'] [class*='scrollBody']")
-  const scrollTop = () => listBody.evaluate((element) => element.scrollTop)
-  await listBody.evaluate((element) => {
-    element.scrollTop = 40
-  })
-  const card = placeCard(page, place.name)
-  await card.scrollIntoViewIfNeeded()
-  const savedScroll = await scrollTop()
-  expect(savedScroll).toBeGreaterThan(0)
-
-  await card.click()
+  await placeCard(page, place.name).click()
   await page.getByRole("button", { name: "메뉴 펼치기", exact: true }).click()
   await expect(matchingMenus(page).getByRole("listitem")).toHaveCount(3)
   await matchingMenus(page)
     .getByRole("button", { name: /메뉴 \d+개 더 보기/u })
     .click()
   await expect(matchingMenus(page).getByRole("listitem")).toHaveCount(5)
-  const directions = page.getByRole("link", { name: `${place.name} 길찾기` })
-  const actions = await directions.boundingBox()
+  const actions = await page.getByRole("link", { name: `${place.name} 길찾기` }).boundingBox()
   const menus = await matchingMenus(page).boundingBox()
   expect(actions?.y).toBeLessThan(menus?.y ?? 0)
-
-  await page.keyboard.press("Escape")
-  await expect(card).toBeFocused()
-  await expect.poll(scrollTop).toBe(savedScroll)
-
-  await page.setViewportSize(DESKTOP)
-  await card.click()
-  await leavePlace(page).click()
-  await expect(card).toBeFocused()
-  await expect.poll(scrollTop).toBe(savedScroll)
-
-  await page.setViewportSize({ width: 375, height: 640 })
-  await card.click()
-  await closePlace(page).click()
-  await expect(card).toBeFocused()
-  await expect.poll(scrollTop).toBe(savedScroll)
 })
+
+for (const viewport of [DESKTOP, { width: 1280, height: 580 }, MOBILE]) {
+  test(`closing a place returns to the same list position at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await serveLongList(page)
+    await openMap(page, viewport)
+    if (viewport === MOBILE) await expandResults(page).click()
+    const card = placeCards(page).nth(20)
+    await card.scrollIntoViewIfNeeded()
+    const { scrollTop } = await readListScroll(page)
+    expect(scrollTop).toBeGreaterThan(viewport.height)
+
+    for (const close of [
+      () => page.keyboard.press("Escape"),
+      () => (viewport === MOBILE ? closePlace(page) : leavePlace(page)).click(),
+    ]) {
+      await card.click()
+      await expect(placeCards(page)).toHaveCount(0)
+      await close()
+      await expect(card).toBeFocused()
+      await expect.poll(async () => (await readListScroll(page)).scrollTop).toBe(scrollTop)
+      await expect(card).toBeInViewport()
+    }
+  })
+}
 
 test("rapid open and close cycles focus the title, then the visible card, without errors", async ({
   page,
@@ -214,15 +230,17 @@ test("a one-menu detail at 200 percent keeps its actions without an expander or 
 })
 
 test("only the results panel scrolls on desktop", async ({ page }) => {
+  await serveLongList(page)
   await openMap(page)
-  const layout = await page
-    .locator("section[aria-label='건강식 검색 결과'] [class*='scrollBody']")
-    .evaluate((body) => ({
-      overflow: getComputedStyle(body).overflowY,
-      pageScrolls: document.documentElement.scrollHeight > window.innerHeight,
-      panelScrolls: body.scrollHeight > body.clientHeight,
-    }))
-  expect(layout).toEqual({ overflow: "auto", pageScrolls: false, panelScrolls: true })
+  const title = page.getByRole("heading", { level: 2, name: "검색 결과" })
+  const before = await title.boundingBox()
+  await placeCards(page).last().scrollIntoViewIfNeeded()
+
+  expect((await readListScroll(page)).scrollTop).toBeGreaterThan(0)
+  expect(await title.boundingBox()).toEqual(before)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
+  ).toBe(false)
 })
 
 test("an image that belongs to another menu is not shown for the matching one", async ({

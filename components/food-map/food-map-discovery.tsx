@@ -32,7 +32,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
   const [trayExpanded, setTrayExpanded] = useState(false)
   const [locationRequest, setLocationRequest] = useState(0)
   const compactMarkers = useMediaQuery("(max-width: 767px)")
-  const resultsScroll = useRef<HTMLDivElement>(null)
+  const resultsScroll = useRef<HTMLElement>(null)
   const mapViewCaptured = useRef(false)
 
   const captureMapView = useCallback(() => {
