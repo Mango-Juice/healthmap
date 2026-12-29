@@ -44,7 +44,7 @@
 }
 
 .suggestAction:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: calc(-1 * var(--hm-focus-ring));
 }
 
@@ -845,7 +845,7 @@
 .phoneAction:focus-visible,
 .compactFilter select:focus-visible,
 .areaRecovery li button:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-space-1);
 }
 
@@ -1144,15 +1144,6 @@
   .categoryRail button:active,
   .list button:active {
     transform: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .categoryRail button:focus-visible,
-  .list button:focus-visible,
-  .visitAction:focus-visible,
-  .compactFilter select:focus-visible {
-    outline-color: Highlight;
   }
 }
 

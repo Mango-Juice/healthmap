@@ -82,7 +82,7 @@
 }
 
 .outsideResults:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-space-1);
 }
 
@@ -107,7 +107,7 @@
 }
 
 .areaSearch:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-space-1);
   border-radius: var(--hm-radius-card);
 }
@@ -122,12 +122,5 @@
     inset: auto;
     flex: 0 0 auto;
     margin: 0 var(--hm-space-3) var(--hm-space-2);
-  }
-}
-
-@media (forced-colors: active) {
-  .areaSearch:focus-visible,
-  .outsideResults:focus-visible {
-    outline-color: Highlight;
   }
 }

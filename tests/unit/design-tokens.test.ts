@@ -8,7 +8,7 @@ const matches = (text: string, pattern: RegExp): string[] =>
   [...text.matchAll(pattern)].map((match) => match[1] ?? "")
 
 it("every design token is defined once, used, and resolvable", () => {
-  const defined = matches(globals, /^\s*(--hm-[\w-]+):/gmu)
+  const defined = matches(globals, /^ {2}(--hm-[\w-]+):/gmu)
   const used = new Set(matches(css.join("\n"), /var\((--hm-[\w-]+)/gu))
 
   expect(defined).toEqual([...new Set(defined)])

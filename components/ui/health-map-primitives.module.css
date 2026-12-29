@@ -28,7 +28,7 @@
 }
 
 .actionButton:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-focus-ring);
 }
 
@@ -89,11 +89,5 @@
 
   .spinner {
     animation: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .actionButton:focus-visible {
-    outline-color: Highlight;
   }
 }

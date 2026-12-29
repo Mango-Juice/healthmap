@@ -274,7 +274,7 @@
 
 .form :focus-visible,
 .topbar a:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-focus-ring);
 }
 
@@ -309,13 +309,6 @@
   }
   .submitRow button {
     inline-size: 100%;
-  }
-}
-
-@media (forced-colors: active) {
-  .form :focus-visible,
-  .topbar a:focus-visible {
-    outline-color: Highlight;
   }
 }
 
