@@ -1,31 +1,11 @@
 "use client"
 
 import { useEffect } from "react"
-
 import { initializeProductAnalytics } from "../lib/analytics/browser"
 
-type AnalyticsBootstrapProperties = {
-  readonly host: string | undefined
-  readonly publicKey: string | undefined
-  readonly playwrightTest: string | undefined
-  readonly testAllowHttpLoopback: string | undefined
-}
+type Properties = { readonly endpoint: { readonly key: string; readonly url: string } | null }
 
-export function AnalyticsBootstrap({
-  host,
-  publicKey,
-  playwrightTest,
-  testAllowHttpLoopback,
-}: AnalyticsBootstrapProperties) {
-  useEffect(
-    () =>
-      initializeProductAnalytics({
-        host,
-        key: publicKey,
-        playwrightTest,
-        testAllowHttpLoopback,
-      }),
-    [host, publicKey, playwrightTest, testAllowHttpLoopback],
-  )
+export function AnalyticsBootstrap({ endpoint }: Properties) {
+  useEffect(() => initializeProductAnalytics(endpoint), [endpoint])
   return null
 }

@@ -4,7 +4,6 @@ import { type MouseEvent, useId, useRef } from "react"
 import { createPortal } from "react-dom"
 import { SlidersHorizontalIcon } from "../ui/health-map-icons"
 import styles from "./analytics-settings.module.css"
-import { PrivacyPreferenceControl } from "./privacy-preference"
 import { useAnalyticsConsent } from "./use-analytics-consent"
 
 type Properties = { readonly onOptIn: () => void }
@@ -16,16 +15,18 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
   const bannerRef = useRef<HTMLElement>(null)
   const headingId = useId()
   const bannerHeadingId = useId()
+  const preferenceHeadingId = useId()
   const preference = useAnalyticsConsent(onOptIn)
+  const optedIn = preference.consent === "granted"
 
   const openSettings = (event: MouseEvent<HTMLButtonElement>): void => {
     returnFocusRef.current = event.currentTarget
     dialogRef.current?.showModal()
   }
-  const choose = async (optedOut: boolean): Promise<void> => {
+  const choose = (optedOut: boolean): void => {
     const focused = document.activeElement
     const restoreFocus = bannerRef.current?.contains(focused)
-    const succeeded = await preference.save(optedOut)
+    const succeeded = preference.save(optedOut)
     if (
       succeeded &&
       restoreFocus &&
@@ -71,20 +72,12 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
                     <button className={styles["details"]} onClick={openSettings} type="button">
                       자세히
                     </button>
-                    <button
-                      aria-busy={preference.pending}
-                      className={styles["choice"]}
-                      disabled={preference.pending}
-                      onClick={() => void choose(true)}
-                      type="button"
-                    >
+                    <button className={styles["choice"]} onClick={() => choose(true)} type="button">
                       거부
                     </button>
                     <button
-                      aria-busy={preference.pending}
                       className={`${styles["choice"]} ${styles["allow"]}`}
-                      disabled={preference.pending}
-                      onClick={() => void choose(false)}
+                      onClick={() => choose(false)}
                       type="button"
                     >
                       허용
@@ -121,7 +114,29 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
                   지도 개선을 위해 익명 이용 통계를 보내는 데 동의할 수 있어요. 동의하지 않아도 모든
                   기능을 이용할 수 있어요.
                 </p>
-                <PrivacyPreferenceControl preference={preference} />
+                <section aria-labelledby={preferenceHeadingId} className={styles["preference"]}>
+                  <div>
+                    <h3 id={preferenceHeadingId}>분석 데이터 수집</h3>
+                    <p role="status">
+                      {optedIn ? "현재 최소한의 분석 이벤트만 수집" : "현재 수집하지 않음"}
+                    </p>
+                    {preference.error ? (
+                      <p role="alert">
+                        설정을 저장하지 못했어요. 브라우저의 저장 허용 설정을 확인해 주세요.
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    aria-checked={optedIn}
+                    aria-label="분석 데이터 수집 설정"
+                    className={styles["toggle"]}
+                    onClick={() => preference.save(optedIn)}
+                    role="switch"
+                    type="button"
+                  >
+                    <span aria-hidden="true" className={styles["thumb"]} />
+                  </button>
+                </section>
                 <p>
                   켜면 지도 열기, 필터 선택, 검색 결과 수, 가게 상세와 길찾기 클릭 등을 PostHog로
                   보내요.

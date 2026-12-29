@@ -1,13 +1,10 @@
-import { PUBLIC_ENVIRONMENT_NAMES, parsePublicEnvironment } from "../../app/public-environment.ts"
-
-export { PUBLIC_ENVIRONMENT_NAMES }
+import { parsePublicEnvironment } from "../../app/public-environment.ts"
 
 export function validatePublicEnvironment(environment) {
-  const parsed = parsePublicEnvironment(environment)
   const required = ["NEXT_PUBLIC_NAVER_MAP_CLIENT_ID", "NEXT_PUBLIC_SITE_URL"]
   return {
-    malformed: parsed.invalid,
-    missing: parsed.missing.filter((name) => required.includes(name)),
+    malformed: parsePublicEnvironment(environment).invalid,
+    missing: required.filter((name) => !environment[name]?.trim()),
   }
 }
 

@@ -116,11 +116,6 @@
   color: var(--hm-surface);
 }
 
-.choice:disabled {
-  cursor: wait;
-  opacity: var(--hm-disabled-opacity);
-}
-
 @keyframes consent-enter {
   from {
     opacity: 0;
@@ -221,11 +216,6 @@
 .toggle[aria-checked="true"] {
   background: var(--hm-green-800);
   justify-content: flex-end;
-}
-
-.toggle:disabled {
-  cursor: wait;
-  opacity: var(--hm-disabled-opacity);
 }
 
 .thumb {

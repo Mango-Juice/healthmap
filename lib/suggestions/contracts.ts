@@ -6,8 +6,8 @@ export const SuggestionUrlSchema = z
   .max(2048)
   .url()
   .refine((value) => {
-    const url = new URL(value)
-    return url.protocol === "https:" && url.username === "" && url.password === ""
+    const url = URL.parse(value)
+    return url?.protocol === "https:" && url.username === "" && url.password === ""
   }, "HTTPS 주소를 입력해 주세요.")
   .transform((value) => {
     const url = new URL(value)
@@ -15,16 +15,13 @@ export const SuggestionUrlSchema = z
     return url.toString()
   })
 
-export const SuggestionSchema = z
-  .object({
-    requestId: z.uuid(),
-    kind: z.enum(["place_add", "menu_correction"]),
-    placeUrl: SuggestionUrlSchema,
-    text: z.string().trim().min(10).max(2000),
-    evidenceUrl: SuggestionUrlSchema,
-  })
-  .strict()
-  .readonly()
-export type Suggestion = z.infer<typeof SuggestionSchema>
+export const SuggestionSchema = z.strictObject({
+  requestId: z.uuid(),
+  kind: z.enum(["place_add", "menu_correction"]),
+  placeUrl: SuggestionUrlSchema,
+  text: z.string().trim().min(10).max(2000),
+  evidenceUrl: SuggestionUrlSchema,
+})
+export type Suggestion = Readonly<z.infer<typeof SuggestionSchema>>
 export const SuggestionResultSchema = z.enum(["queued", "duplicate", "limited", "conflict"])
 export type SuggestionResult = z.infer<typeof SuggestionResultSchema>

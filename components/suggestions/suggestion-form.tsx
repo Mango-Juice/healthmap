@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react"
 import { z } from "zod"
-import { requestJson } from "../../lib/http/request"
 import { type Suggestion, SuggestionSchema } from "../../lib/suggestions/contracts"
 import { MapPinIcon } from "../ui/health-map-icons"
 import { ActionButton, StatusAlert } from "../ui/health-map-primitives"
 import styles from "./suggestion-form.module.css"
+
+const REQUEST_TIMEOUT_MILLISECONDS = 5_000
+const SuggestionReplySchema = z.strictObject({ state: z.enum(["queued", "duplicate"]) })
 
 type Properties = {
   readonly placeUrl: string
@@ -53,23 +55,22 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
         setBusy(true)
         setMessage("")
         try {
-          const response = await requestJson(
-            "/api/suggestions",
-            z.object({ state: z.enum(["queued", "duplicate"]) }).strict(),
-            {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(parsed.data),
-            },
-          )
+          const response = await fetch("/api/suggestions", {
+            method: "POST",
+            cache: "no-store",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(parsed.data),
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
+          })
+          if (!response.ok) throw new Error(`Suggestion request failed: ${response.status}`)
+          const { state } = SuggestionReplySchema.parse(await response.json())
           setFailed(false)
           setMessage(
-            response.state === "duplicate"
+            state === "duplicate"
               ? "이미 접수된 제안이에요. 검토를 기다려 주세요."
               : "제안을 접수했어요. 내용을 확인한 뒤 반영 여부를 결정해요.",
           )
-        } catch (error) {
-          if (!(error instanceof Error)) throw error
+        } catch {
           setFailed(true)
           setMessage("입력 내용은 그대로 있어요. 잠시 후 다시 보내주세요.")
         } finally {

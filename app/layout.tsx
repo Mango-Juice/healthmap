@@ -1,12 +1,19 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 
-import { getRuntimeSiteEnvironment, getValidatedSiteUrl } from "../lib/share-links"
+import { getSiteUrl } from "../lib/site-url"
 import { AnalyticsBootstrap } from "./analytics-bootstrap"
+import { parsePlaywrightPublicEnvironment } from "./public-environment"
 
 import "./globals.css"
 
-const siteUrl = getValidatedSiteUrl(getRuntimeSiteEnvironment())
+const siteUrl = getSiteUrl()
+const { analytics } = parsePlaywrightPublicEnvironment({
+  NEXT_PUBLIC_PLAYWRIGHT_TEST: process.env["NEXT_PUBLIC_PLAYWRIGHT_TEST"],
+  NEXT_PUBLIC_POSTHOG_HOST: process.env["NEXT_PUBLIC_POSTHOG_HOST"],
+  NEXT_PUBLIC_POSTHOG_KEY: process.env["NEXT_PUBLIC_POSTHOG_KEY"],
+  NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK: process.env["NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK"],
+})
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -24,23 +31,14 @@ export const metadata: Metadata = {
     title: "건강식 지도",
     description: "잘 먹고 싶은 날, 가까운 한 끼부터.",
   },
-  ...(siteUrl === null ? {} : { metadataBase: siteUrl }),
+  ...(siteUrl === null ? {} : { metadataBase: new URL(siteUrl) }),
 }
 
-type RootLayoutProperties = {
-  readonly children: ReactNode
-}
-
-export default function RootLayout({ children }: RootLayoutProperties) {
+export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
     <html lang="ko">
       <body>
-        <AnalyticsBootstrap
-          host={process.env["NEXT_PUBLIC_POSTHOG_HOST"]}
-          publicKey={process.env["NEXT_PUBLIC_POSTHOG_KEY"]}
-          playwrightTest={process.env["NEXT_PUBLIC_PLAYWRIGHT_TEST"]}
-          testAllowHttpLoopback={process.env["NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK"]}
-        />
+        <AnalyticsBootstrap endpoint={analytics} />
         {children}
       </body>
     </html>
