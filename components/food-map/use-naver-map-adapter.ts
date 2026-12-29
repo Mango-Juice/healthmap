@@ -1,133 +1,128 @@
-"use client"
-
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { GeoPoint, MapView } from "../../lib/domain/geo"
-import type { MapFitBoundsMargin, MapMarkerSpec, MapViewportSnapshot } from "../../lib/map/adapter"
 import {
   cancelNaverMapsLoad,
   createNaverMapAdapter,
   loadNaverMaps,
   type MapAdapter,
   type MapAdapterState,
-  MapSdkLoadError,
-  resetNaverMapsLoad,
+  type MapViewportSnapshot,
   subscribeToNaverMapsAuthFailure,
 } from "../../lib/map/adapter"
+import type { MapMarkerSpec } from "../../lib/map/marker-registry"
+import { compactSheetQuery } from "./use-food-map-sheet-motion"
 
-type NaverMapAdapterInput = {
-  readonly clientId?: string | undefined
+const READINESS_TIMEOUT_MS = 10_000
+const FIT_MARGIN = 24
+
+type Properties = {
+  readonly clientId: string | undefined
   readonly markers: readonly MapMarkerSpec[]
-  readonly onViewportChanged?: ((snapshot: MapViewportSnapshot) => void) | undefined
+  readonly onViewportChanged: (snapshot: MapViewportSnapshot) => void
   readonly view: MapView
 }
 
-export function useNaverMapAdapter({
-  clientId,
-  markers,
-  onViewportChanged,
-  view,
-}: NaverMapAdapterInput) {
+export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view }: Properties) {
   const [state, setState] = useState<MapAdapterState>(clientId ? "loading" : "error")
   const containerRef = useRef<HTMLDivElement>(null)
-  const adapterRef = useRef<MapAdapter>(null)
-  const markersRef = useRef(markers)
+  const adapterRef = useRef<MapAdapter>(undefined)
   const viewRef = useRef(view)
-  const syncedMarkersRef = useRef<readonly MapMarkerSpec[] | null>(null)
-  const generation = useRef(0)
-  const readinessTimerRef = useRef<number>(undefined)
-  const unsubscribeAuthFailureRef = useRef<(() => void) | undefined>(undefined)
+  const stopRef = useRef<() => void>(undefined)
 
   const load = useCallback((): void => {
-    const requestGeneration = generation.current + 1
-    generation.current = requestGeneration
-    if (readinessTimerRef.current !== undefined) window.clearTimeout(readinessTimerRef.current)
-    readinessTimerRef.current = undefined
-    unsubscribeAuthFailureRef.current?.()
-    unsubscribeAuthFailureRef.current = undefined
-    adapterRef.current?.destroy()
-    adapterRef.current = null
-    syncedMarkersRef.current = null
-    containerRef.current?.replaceChildren()
-    if (!clientId) {
-      setState("error")
-      return
+    stopRef.current?.()
+    const container = containerRef.current
+    if (!clientId || !container) return
+    // False once this attempt has failed or been replaced, so a late SDK callback changes nothing.
+    let active = true
+    let readinessTimer: number | undefined
+    const release = (nativeListenersAreValid = true): void => {
+      window.clearTimeout(readinessTimer)
+      const adapter = adapterRef.current
+      adapterRef.current = undefined
+      adapter?.destroy(nativeListenersAreValid)
+      container.replaceChildren()
+      cancelNaverMapsLoad()
     }
     const fail = (nativeListenersAreValid = true): void => {
-      if (requestGeneration !== generation.current) return
-      if (readinessTimerRef.current !== undefined) window.clearTimeout(readinessTimerRef.current)
-      readinessTimerRef.current = undefined
-      if (nativeListenersAreValid) adapterRef.current?.destroy()
-      else adapterRef.current?.teardownAfterProviderFailure()
-      adapterRef.current = null
-      containerRef.current?.replaceChildren()
-      resetNaverMapsLoad()
+      active = false
+      // First, because cleaning up after a failed SDK can throw.
       setState("error")
+      try {
+        release(nativeListenersAreValid)
+      } finally {
+        // A failed SDK leaves unusable globals behind, so a retry must load it again.
+        delete window.naver
+      }
     }
-    unsubscribeAuthFailureRef.current = subscribeToNaverMapsAuthFailure(() => fail(false))
+    // Stays subscribed after a failure: a cancelled script can still run, fail, and leave globals.
+    const unsubscribe = subscribeToNaverMapsAuthFailure(() => fail(false))
+    stopRef.current = () => {
+      active = false
+      unsubscribe()
+      release()
+    }
     setState("loading")
-    loadNaverMaps(clientId).then(
-      () => {
-        if (requestGeneration !== generation.current) return
-        const container = containerRef.current
-        if (!container) return fail()
-        try {
-          const adapter = createNaverMapAdapter(
-            container,
-            viewRef.current,
-            undefined,
-            onViewportChanged,
-          )
-          adapterRef.current = adapter
-          readinessTimerRef.current = window.setTimeout(() => fail(), 10_000)
-          adapter.waitUntilReady().then(() => {
-            if (requestGeneration !== generation.current) return
-            if (readinessTimerRef.current !== undefined)
-              window.clearTimeout(readinessTimerRef.current)
-            readinessTimerRef.current = undefined
-            adapter.syncMarkers(markersRef.current)
-            syncedMarkersRef.current = markersRef.current
-            setState("ready")
-          })
-        } catch (error) {
-          if (error instanceof MapSdkLoadError) fail()
-          else throw error
-        }
-      },
-      () => fail(),
-    )
+    const onReady = () => {
+      if (!active) return
+      window.clearTimeout(readinessTimer)
+      setState("ready")
+    }
+    loadNaverMaps(clientId)
+      .then((maps) => {
+        if (!active) return
+        readinessTimer = window.setTimeout(fail, READINESS_TIMEOUT_MS)
+        adapterRef.current = createNaverMapAdapter(
+          maps,
+          container,
+          viewRef.current,
+          onReady,
+          onViewportChanged,
+        )
+      })
+      .catch(() => {
+        if (active) fail()
+      })
   }, [clientId, onViewportChanged])
 
-  const recenter = useCallback((point: GeoPoint, zoom: number): void => {
-    adapterRef.current?.recenter(point, zoom)
-  }, [])
-  const fitBounds = useCallback(
-    (points: readonly GeoPoint[], margin: MapFitBoundsMargin): void =>
-      adapterRef.current?.fitBounds(points, margin),
-    [],
-  )
+  const retry = useCallback((): void => {
+    // A cancelled script can run after the failure and put its unusable globals back.
+    delete window.naver
+    load()
+  }, [load])
 
-  useEffect(() => {
-    markersRef.current = markers
-  }, [markers])
   useEffect(() => {
     viewRef.current = view
   }, [view])
-  useEffect(() => load(), [load])
   useEffect(() => {
-    if (state !== "ready" || syncedMarkersRef.current === markers) return
-    adapterRef.current?.syncMarkers(markers)
-    syncedMarkersRef.current = markers
+    load()
+    return () => stopRef.current?.()
+  }, [load])
+  useEffect(() => {
+    if (state === "ready") adapterRef.current?.recenter(view)
+  }, [state, view])
+  useEffect(() => {
+    if (state === "ready") adapterRef.current?.syncMarkers(markers)
   }, [markers, state])
-  useEffect(
-    () => () => {
-      generation.current += 1
-      if (readinessTimerRef.current !== undefined) window.clearTimeout(readinessTimerRef.current)
-      unsubscribeAuthFailureRef.current?.()
-      cancelNaverMapsLoad()
-      adapterRef.current?.destroy()
+
+  /** Shows every place within the part of the map that the sheet leaves uncovered. */
+  const fitPlaces = useCallback(
+    (places: readonly GeoPoint[], sheet: Element | null): void => {
+      const map = containerRef.current
+      if (state !== "ready" || !map || places.length === 0) return
+      const covered =
+        sheet && window.matchMedia(compactSheetQuery).matches
+          ? Math.min(map.getBoundingClientRect().height, sheet.getBoundingClientRect().height)
+          : 0
+      adapterRef.current?.fitBounds(places, {
+        top: FIT_MARGIN,
+        right: FIT_MARGIN,
+        bottom: Math.max(FIT_MARGIN, covered + FIT_MARGIN / 2),
+        left: FIT_MARGIN,
+      })
     },
-    [],
+    [state],
   )
 
-  return { containerRef, fitBounds, load, recenter, state }
+  return { containerRef, fitPlaces, retry, state }
 }

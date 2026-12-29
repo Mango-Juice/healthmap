@@ -1,93 +1,73 @@
 import type { NextConfig } from "next"
+import { allowsPlaywrightLoopback, isAllowedPublicUrl } from "../../app/public-environment"
 
-type Header = Readonly<{ readonly key: string; readonly value: string }>
-type HeaderRule = Readonly<{ readonly headers: readonly Header[]; readonly source: string }>
+const configuredOrigins = (development: boolean): readonly string[] =>
+  [process.env["NEXT_PUBLIC_SUPABASE_URL"], process.env["NEXT_PUBLIC_POSTHOG_HOST"]].flatMap(
+    (value) =>
+      value && isAllowedPublicUrl(value, development && allowsPlaywrightLoopback(process.env))
+        ? [new URL(value).origin]
+        : [],
+  )
 
-const isLoopbackHostname = (hostname: string): boolean =>
-  hostname === "localhost" || hostname === "::1" || /^127(?:[.]\d{1,3}){3}$/.test(hostname)
-
-const configuredConnectionOrigin = (value: string | undefined): string | null => {
-  try {
-    const url = new URL(value ?? "")
-    if (url.username || url.password) return null
-    const isHttps = url.protocol === "https:"
-    const isExplicitDevelopmentLoopback =
-      process.env["NODE_ENV"] === "development" &&
-      process.env["NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK"] === "1" &&
-      process.env["NEXT_PUBLIC_PLAYWRIGHT_TEST"] === "1" &&
-      url.protocol === "http:" &&
-      isLoopbackHostname(url.hostname)
-    return isHttps || isExplicitDevelopmentLoopback ? url.origin : null
-  } catch {
-    return null
+export const contentSecurityPolicy = (): string => {
+  const development = process.env["NODE_ENV"] === "development"
+  // NAVER Maps loads its runtime over HTTP on a local development host.
+  const developmentOrigins = (...origins: readonly string[]) => (development ? origins : [])
+  const mapRuntime = developmentOrigins("http://oapi.map.naver.com", "http://nrbe.map.naver.net")
+  const directives: Readonly<Record<string, readonly string[]>> = {
+    "default-src": ["'self'"],
+    "base-uri": ["'self'"],
+    "object-src": ["'none'"],
+    // Next injects inline styles at runtime; eval is restricted to Next development mode.
+    "script-src": [
+      "'self'",
+      "'unsafe-inline'",
+      ...developmentOrigins("'unsafe-eval'"),
+      "https://oapi.map.naver.com",
+      "https://nrbe.map.naver.net",
+      "https://nrbe.pstatic.net",
+      ...mapRuntime,
+    ],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "img-src": [
+      "'self'",
+      "data:",
+      "https://static.naver.net",
+      "https://nrbe.map.naver.net",
+      "https://nrbe.pstatic.net",
+      "https://map.pstatic.net",
+      "https://ssl.pstatic.net",
+      ...developmentOrigins("http://static.naver.net", "http://nrbe.map.naver.net"),
+    ],
+    "connect-src": [
+      "'self'",
+      "https://oapi.map.naver.com",
+      "https://nrbe.map.naver.net",
+      "https://kr-col-ext.nelo.navercorp.com",
+      ...mapRuntime,
+      ...configuredOrigins(development),
+    ],
+    "font-src": ["'self'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'self'"],
   }
+  return Object.entries(directives)
+    .map(([name, values]) => `${name} ${values.join(" ")}`)
+    .join("; ")
 }
 
-const connectionOrigins = (): readonly string[] =>
-  [
-    "https://oapi.map.naver.com",
-    "https://nrbe.map.naver.net",
-    "https://kr-col-ext.nelo.navercorp.com",
-    ...(process.env["NODE_ENV"] === "development"
-      ? ["http://oapi.map.naver.com", "http://nrbe.map.naver.net"]
-      : []),
-    configuredConnectionOrigin(process.env["NEXT_PUBLIC_SUPABASE_URL"]),
-    configuredConnectionOrigin(process.env["NEXT_PUBLIC_POSTHOG_HOST"]),
-  ].flatMap((origin) => (origin === null ? [] : [origin]))
-
-const naverScriptOrigins = (): string =>
-  [
-    "https://oapi.map.naver.com",
-    "https://nrbe.map.naver.net",
-    "https://nrbe.pstatic.net",
-    ...(process.env["NODE_ENV"] === "development"
-      ? ["http://oapi.map.naver.com", "http://nrbe.map.naver.net"]
-      : []),
-  ].join(" ")
-
-const naverImageOrigins = (): string =>
-  [
-    "https://static.naver.net",
-    "https://nrbe.map.naver.net",
-    "https://nrbe.pstatic.net",
-    "https://map.pstatic.net",
-    "https://ssl.pstatic.net",
-    ...(process.env["NODE_ENV"] === "development"
-      ? ["http://static.naver.net", "http://nrbe.map.naver.net"]
-      : []),
-  ].join(" ")
-
-// Next injects inline styles at runtime; eval is restricted to Next development mode.
-export const CONTENT_SECURITY_POLICY = (): string =>
-  [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    `script-src 'self' 'unsafe-inline'${process.env["NODE_ENV"] === "development" ? " 'unsafe-eval'" : ""} ${naverScriptOrigins()}`,
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: ${naverImageOrigins()}`,
-    `connect-src 'self' ${connectionOrigins().join(" ")}`,
-    "font-src 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'self'",
-  ].join("; ")
-
-export const SECURITY_HEADERS = (): readonly Header[] => [
-  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY() },
-  { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(), payment=()" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+export const securityHeaders: NonNullable<NextConfig["headers"]> = () => [
+  {
+    source: "/:path*",
+    headers: [
+      { key: "Content-Security-Policy", value: contentSecurityPolicy() },
+      {
+        key: "Permissions-Policy",
+        value: "geolocation=(self), camera=(), microphone=(), payment=()",
+      },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+    ],
+  },
 ]
-
-export const nextSecurityHeaders = (): readonly HeaderRule[] => [
-  { headers: SECURITY_HEADERS(), source: "/:path*" },
-]
-
-export const securityHeadersConfig = (): Pick<NextConfig, "headers"> => ({
-  headers: () =>
-    nextSecurityHeaders().map(({ headers, source }) => ({
-      headers: headers.map((header) => ({ ...header })),
-      source,
-    })),
-})

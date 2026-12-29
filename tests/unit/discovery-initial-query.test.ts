@@ -131,7 +131,7 @@ describe("initial discovery query", () => {
         detail(),
       ])
       expect(client.getState).toHaveBeenCalledTimes(1)
-      expect(client.query).toHaveBeenCalledTimes(kind === "invalid_request" ? 3 : 2)
+      expect(client.query).toHaveBeenCalledTimes(2)
       expect(client.getPlace).toHaveBeenCalledTimes(1)
     },
   )

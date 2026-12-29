@@ -1,8 +1,8 @@
 import Image from "next/image"
 import { useState } from "react"
 import type { DiscoveryPlaceResultDto } from "../../lib/discovery/dto"
-import { selectDiscoveryMedia } from "../../lib/discovery/projection"
-import styles from "./food-map-discovery.module.css"
+import { selectDiscoveryMedia } from "../../lib/discovery/media"
+import styles from "./food-map-result-card.module.css"
 
 export function FoodMapThumbnail({ result }: { readonly result: DiscoveryPlaceResultDto }) {
   const image = selectDiscoveryMedia(result.place.media, result.matchingMenuIds)

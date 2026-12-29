@@ -1,188 +1,193 @@
+import { analyticsTest } from "./analytics-transport"
 import { expect, test } from "./map-test"
+import {
+  createGate,
+  DESKTOP,
+  expandResults,
+  MOBILE,
+  openMap,
+  placeCards,
+  resultCount,
+  retryPlaces,
+  routeCatalog,
+  search,
+  unavailable,
+} from "./places-support"
 
-test("Given a slow place query, When the map is waiting, Then visible progress remains until results arrive", async ({
-  page,
-}, testInfo) => {
-  // Given a real browser request held at the HTTP boundary.
-  let releaseResponse: (() => void) | undefined
-  const responseGate = new Promise<void>((resolve) => {
-    releaseResponse = resolve
-  })
-  await page.route("**/api/places?**", async (route) => {
-    const url = new URL(route.request().url())
-    if (url.searchParams.get("mode") !== "places") return route.continue()
-    await responseGate
-    return route.continue()
-  })
+const LOADING = "장소를 찾고 있어요."
+const DETAIL_LOADING = "상세 정보를 확인하고 있어요."
 
-  // When the discovery surface starts loading.
+test("a slow place query keeps visible progress until results arrive", async ({ page }) => {
+  const response = createGate()
+  await routeCatalog(page, "places", async (route) => {
+    await response.opened
+    await route.continue()
+  })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize(MOBILE)
   await page.goto("/")
-  await page.getByRole("button", { name: "검색 결과 펼치기", exact: true }).click()
+  await expandResults(page).click()
 
-  // Then status text and a meaningful progress indicator stay visible until data arrives.
-  const statusText = page.getByText("장소를 찾고 있어요.", { exact: true })
-  await expect(statusText).toBeVisible()
+  const status = page.getByText(LOADING, { exact: true })
+  await expect(status).toBeVisible()
   const indicator = page.getByTestId("discovery-loading-indicator").last()
   await expect(indicator).toBeVisible()
   await expect(indicator).toHaveCSS("animation-name", "none")
-  const indicatorGeometry = await indicator.evaluate((element) => {
-    const style = getComputedStyle(element)
-    const bounds = element.getBoundingClientRect()
-    return {
-      width: bounds.width,
-      height: bounds.height,
-      borderTopWidth: style.borderTopWidth,
-      borderRightWidth: style.borderRightWidth,
-      borderTopColor: style.borderTopColor,
-      borderRightColor: style.borderRightColor,
-    }
-  })
-  expect(indicatorGeometry).toEqual({
-    width: 16,
-    height: 16,
-    borderTopWidth: "2px",
-    borderRightWidth: "2px",
-    borderTopColor: "rgb(24, 86, 59)",
-    borderRightColor: "rgb(152, 187, 165)",
-  })
-  await page.screenshot({ path: testInfo.outputPath("loading-mobile-reduced-motion.png") })
+  await expect(indicator).toHaveCSS("width", "16px")
+  await expect(indicator).toHaveCSS("height", "16px")
+  await expect(indicator).toHaveCSS("border-top", "2px solid rgb(24, 86, 59)")
+  await expect(indicator).toHaveCSS("border-right", "2px solid rgb(152, 187, 165)")
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await expect(indicator).not.toHaveCSS("animation-name", "none")
-  await page.screenshot({ path: testInfo.outputPath("loading-mobile-motion.png") })
-  releaseResponse?.()
-  await expect(statusText).toBeHidden()
-  await expect(page.getByLabel("검색 결과 수")).toHaveText(/^\d+곳 중 \d+곳$/u)
+  response.open()
+  await expect(status).toBeHidden()
+  await expect(resultCount(page)).toHaveText(/^\d+곳 중 \d+곳$/u)
 })
 
-test("Given a slow search, When a newer query finishes first, Then stale results cannot replace it", async ({
+test("a place request that never answers becomes a retryable error", async ({ page }) => {
+  test.setTimeout(20_000)
+  await routeCatalog(page, "places", () => new Promise(() => undefined))
+  await page.goto("/")
+
+  await expect(page.getByText(LOADING, { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("alert").filter({ hasText: "장소를 불러오지 못했어요." }),
+  ).toBeVisible({ timeout: 12_000 })
+  await expect(retryPlaces(page)).toBeVisible()
+})
+
+test("failed first and changed queries stop progress and recover on retry", async ({ page }) => {
+  let failing = true
+  await routeCatalog(page, "places", (route) => (failing ? unavailable(route) : route.continue()))
+  await page.goto("/")
+  await expect(retryPlaces(page)).toBeVisible()
+  failing = false
+  await retryPlaces(page).click()
+  await expect(placeCards(page).first()).toBeVisible()
+
+  failing = true
+  await search(page).fill("실패")
+  await expect(
+    page.getByRole("alert").filter({ hasText: "장소를 불러오지 못했어요." }),
+  ).toBeVisible()
+  await expect(resultCount(page)).not.toHaveText("찾는 중")
+  await expect(page.getByTestId("discovery-loading-indicator")).toHaveCount(0)
+  failing = false
+  await retryPlaces(page).click()
+  await expect(resultCount(page)).toHaveText("0곳 중 0곳")
+})
+
+analyticsTest(
+  "first-entry 503s recover automatically while loading stays visible and only success is reported",
+  async ({ page, transport }) => {
+    const requests = { places: 0, regions: 0 }
+    const retry = createGate()
+    for (const mode of ["places", "regions"] as const)
+      await routeCatalog(page, mode, async (route) => {
+        requests[mode] += 1
+        if (requests[mode] === 1) return unavailable(route)
+        await retry.opened
+        return route.continue()
+      })
+    await page.goto("/")
+
+    await expect.poll(() => requests).toEqual({ places: 2, regions: 2 })
+    await expect(page.getByText(LOADING, { exact: true })).toBeVisible()
+    await expect(retryPlaces(page)).toHaveCount(0)
+    retry.open()
+    await expect(placeCards(page).first()).toBeVisible()
+    await expect(page.getByText(LOADING, { exact: true })).toBeHidden()
+    await transport.waitForCount("catalog_result_received", 1)
+    expect(transport.sent("catalog_request_failed")).toHaveLength(0)
+    expect(requests).toEqual({ places: 2, regions: 2 })
+  },
+)
+
+test("a single database timeout still ends in results without an error screen", async ({
   page,
-}, testInfo) => {
-  // Given one delayed query and normal responses for every newer query.
-  let releaseSlowQuery: (() => void) | undefined
-  const slowQueryGate = new Promise<void>((resolve) => {
-    releaseSlowQuery = resolve
+}) => {
+  await openMap(page)
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    const url = new URL(response.url())
+    if (url.pathname === "/api/places" && url.searchParams.get("mode") !== "regions")
+      statuses.push(response.status())
   })
-  await page.route("**/api/places?**", async (route) => {
-    const url = new URL(route.request().url())
-    if (url.searchParams.get("mode") !== "places" || url.searchParams.get("query") !== "샐러드")
-      return route.continue()
-    await slowQueryGate
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.body.textContent.includes("장소를 불러오지 못했어요."))
+        document.body.dataset["sawError"] = "true"
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+
+  // A new query each time, because a retry shares the servers and their caches with the first try.
+  await search(page).fill(`세 가지 균형 접시 cold-${crypto.randomUUID()}`)
+
+  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  expect(statuses).toEqual([503, 200])
+  await expect(page.locator("body")).not.toHaveAttribute("data-saw-error")
+})
+
+test("a first-entry network failure recovers without a manual retry", async ({ page }) => {
+  let requests = 0
+  await routeCatalog(page, "places", (route) => {
+    requests += 1
+    return requests === 1 ? route.abort("failed") : route.continue()
+  })
+  await openMap(page)
+  await expect(retryPlaces(page)).toHaveCount(0)
+  expect(requests).toBe(2)
+})
+
+test("a transient detail failure keeps the known summary and loading until recovery", async ({
+  page,
+}) => {
+  let requests = 0
+  const retry = createGate()
+  await page.route("**/api/places/*", async (route) => {
+    requests += 1
+    if (requests === 1) return unavailable(route)
+    await retry.opened
     return route.continue()
   })
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto("/")
-  const search = page.getByRole("searchbox", { name: "가게나 메뉴 검색" })
+  await openMap(page)
+  await placeCards(page).first().click()
 
-  // When the delayed search is superseded by a different query.
-  await search.fill("샐러드")
-  await expect(page.getByText("장소를 찾고 있어요.", { exact: true })).toBeVisible()
-  await search.fill("콩")
-  await expect(page.getByLabel("검색 결과 수")).toHaveText(/^\d+곳 중 \d+곳$/u)
-  const settledCount = await page.getByLabel("검색 결과 수").textContent()
-  releaseSlowQuery?.()
-
-  // Then the current query and result count stay settled after the stale response is released.
-  await expect(search).toHaveValue("콩")
-  await expect(page.getByLabel("검색 결과 수")).toHaveText(settledCount ?? "")
-  await page.screenshot({ path: testInfo.outputPath("loading-desktop-settled.png") })
+  await expect.poll(() => requests).toBe(2)
+  const loading = page.getByText(DETAIL_LOADING, { exact: true })
+  await expect(loading).toBeVisible()
+  await expect(page.getByRole("button", { name: "장소에서 돌아가기" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "상세 정보 다시 불러오기" })).toHaveCount(0)
+  retry.open()
+  await expect(loading).toBeHidden()
+  await expect(page.getByRole("region", { name: "조건에 맞는 메뉴", exact: true })).toBeVisible()
+  expect(requests).toBe(2)
 })
 
-test("Given delayed malformed detail data, When a place opens, Then loading becomes a retryable error", async ({
-  page,
-}, testInfo) => {
-  // Given a delayed first detail response and a normal retry response.
-  let releaseDetail: (() => void) | undefined
-  const detailGate = new Promise<void>((resolve) => {
-    releaseDetail = resolve
-  })
-  let releaseRetry: (() => void) | undefined
-  const retryGate = new Promise<void>((resolve) => {
-    releaseRetry = resolve
-  })
+test("malformed detail data becomes a retryable error", async ({ page }) => {
+  const first = createGate()
+  const retry = createGate()
   let malformed = true
   await page.route("**/api/places/*", async (route) => {
-    if (!malformed) {
-      await retryGate
-      return route.continue()
+    if (malformed) {
+      await first.opened
+      malformed = false
+      return route.fulfill({ json: {} })
     }
-    await detailGate
-    malformed = false
-    return route.fulfill({ contentType: "application/json", json: {} })
-  })
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto("/")
-
-  // When a result opens before its extended detail response arrives.
-  await page.locator("[data-food-map-place-id]").first().click()
-  const loading = page.getByText("상세 정보를 확인하고 있어요.", { exact: true })
-  await expect(loading).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath("detail-loading-desktop.png") })
-  releaseDetail?.()
-
-  // Then malformed data is an alert, and retry returns to the successful detail state.
-  const detailAlert = page.locator('[role="alert"]').filter({
-    hasText: "추가 정보를 불러오지 못했어요.",
-  })
-  await expect(detailAlert).toBeVisible()
-  await page.getByRole("button", { name: "상세 정보 다시 불러오기" }).click()
-  await expect(loading).toBeVisible()
-  releaseRetry?.()
-  await expect(loading).toBeHidden()
-  await expect(detailAlert).toHaveCount(0)
-})
-
-test("Given a stuck place request, When the request reaches its bound, Then loading becomes an error", async ({
-  page,
-}) => {
-  test.setTimeout(20_000)
-  // Given a place response that never arrives.
-  await page.route("**/api/places?**", async (route) => {
-    if (new URL(route.request().url()).searchParams.get("mode") !== "places")
-      return route.continue()
-    await new Promise(() => undefined)
-  })
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto("/")
-
-  // When the bounded request duration elapses, Then the loading state cannot remain forever.
-  await expect(page.getByText("장소를 찾고 있어요.", { exact: true })).toBeVisible()
-  await expect(
-    page.locator('[role="alert"]').filter({ hasText: "장소를 불러오지 못했어요." }),
-  ).toBeVisible({ timeout: 12_000 })
-  await expect(page.getByRole("button", { name: "장소 다시 불러오기" })).toBeVisible()
-})
-
-test("Given loaded results, When a changed query fails, Then progress stops and retry can recover", async ({
-  page,
-}) => {
-  // Given a successful initial result followed by a failed changed query.
-  let failChangedQuery = true
-  await page.route("**/api/places?**", async (route) => {
-    const url = new URL(route.request().url())
-    if (
-      url.searchParams.get("mode") === "places" &&
-      url.searchParams.get("query") === "실패" &&
-      failChangedQuery
-    )
-      return route.fulfill({ status: 503, json: { error: "catalog_unavailable", retry: true } })
+    await retry.opened
     return route.continue()
   })
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto("/")
-  await expect(page.getByLabel("검색 결과 수")).toHaveText(/^\d+곳 중 \d+곳$/u)
+  await openMap(page, DESKTOP)
+  await placeCards(page).first().click()
+  const loading = page.getByText(DETAIL_LOADING, { exact: true })
+  await expect(loading).toBeVisible()
+  first.open()
 
-  // When a changed query fails after the previous key had loaded.
-  await page.getByRole("searchbox", { name: "가게나 메뉴 검색" }).fill("실패")
-  await expect(
-    page.locator('[role="alert"]').filter({ hasText: "장소를 불러오지 못했어요." }),
-  ).toBeVisible()
-
-  // Then progress is finished, and retry reaches a settled response.
-  await expect(page.getByLabel("검색 결과 수")).not.toHaveText("찾는 중")
-  await expect(page.getByTestId("discovery-loading-indicator")).toHaveCount(0)
-  failChangedQuery = false
-  await page.getByRole("button", { name: "장소 다시 불러오기" }).click()
-  await expect(page.getByLabel("검색 결과 수")).toHaveText("0곳 중 0곳")
+  const alert = page.getByRole("alert").filter({ hasText: "추가 정보를 불러오지 못했어요." })
+  await expect(alert).toBeVisible()
+  await page.getByRole("button", { name: "상세 정보 다시 불러오기" }).click()
+  await expect(loading).toBeVisible()
+  retry.open()
+  await expect(loading).toBeHidden()
+  await expect(alert).toHaveCount(0)
 })

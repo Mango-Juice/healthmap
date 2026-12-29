@@ -8,7 +8,7 @@ import {
   presentDiscoveryMenuName,
 } from "../../lib/discovery/menu-selection"
 import { FoodMapCategoryTags } from "./food-map-category-tags"
-import styles from "./food-map-discovery.module.css"
+import styles from "./food-map-menu-list.module.css"
 
 type Properties = {
   readonly menus: readonly DiscoveryMenuDto[]

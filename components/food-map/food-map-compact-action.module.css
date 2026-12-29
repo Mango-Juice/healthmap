@@ -1,0 +1,42 @@
+/* On small screens the 44px target is drawn as a smaller pill behind the label.
+   The element selectors outrank the single-class rules of the control this is added to. */
+@media (max-width: 899px) {
+  :is(a, button).compactAction,
+  :is(a, button).compactAction:is(:hover, [data-primary="true"]) {
+    isolation: isolate;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    font-size: var(--hm-type-caption);
+    padding-block: var(--hm-space-1);
+    padding-inline: var(--hm-space-2);
+  }
+
+  .compactAction::before {
+    content: "";
+    position: absolute;
+    inset: var(--hm-space-1) 0;
+    z-index: -1;
+    border: var(--hm-border-width) solid var(--hm-border-strong);
+    border-radius: var(--hm-radius-card);
+    background: var(--hm-surface);
+  }
+
+  .compactAction:hover::before {
+    background: var(--hm-green-100);
+  }
+
+  .compactAction[data-primary="true"]::before {
+    border-color: var(--hm-green-800);
+    background: var(--hm-green-800);
+  }
+
+  .compactAction[data-primary="true"]:hover::before {
+    background: var(--hm-green-600);
+  }
+
+  :is(a, button).compactAction > svg {
+    inline-size: var(--hm-icon-sm);
+    block-size: var(--hm-icon-sm);
+  }
+}

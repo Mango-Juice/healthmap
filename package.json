@@ -17,8 +17,8 @@
     "start": "next start",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --sequence.shuffle --sequence.seed=20260813",
-    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test": "vitest run --dir tests/unit --sequence.shuffle --sequence.seed=20260813",
+    "test:integration": "vitest run --dir tests/integration",
     "test:integration:local": "bash scripts/data/verify-local-db.sh --local",
     "test:e2e": "playwright test",
     "test:deployment": "node --experimental-strip-types --test tests/deployment/*.test.mjs"

@@ -1,103 +1,100 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import {
-  DISCOVERY_NATIONAL_VIEW,
-  DISCOVERY_START_VIEW,
-  discoveryBoundsAround,
-} from "../../lib/discovery/viewport"
-import type { GeoPoint, MapView } from "../../lib/domain/geo"
-import type { ViewportBounds } from "../../lib/domain/viewport"
+import type { GeoPoint, MapView, ViewportBounds } from "../../lib/domain/geo"
 import type { MapViewportSnapshot } from "../../lib/map/adapter"
 
+const START_VIEW: MapView = { latitude: 37.57, longitude: 126.979, zoom: 14 }
+const NATIONAL_VIEW: MapView = { latitude: 36.3, longitude: 127.8, zoom: 7 }
+/** Share of the visible span the map may drift before a new search is offered. */
+const MOVEMENT_TOLERANCE = 0.08
+
+const boundsAround = ({ latitude, longitude }: GeoPoint): ViewportBounds => ({
+  southWest: { latitude: latitude - 0.018, longitude: longitude - 0.023 },
+  northEast: { latitude: latitude + 0.018, longitude: longitude + 0.023 },
+})
+
+const spanOf = ({ southWest, northEast }: ViewportBounds): GeoPoint => ({
+  latitude: northEast.latitude - southWest.latitude,
+  longitude: northEast.longitude - southWest.longitude,
+})
+
+const viewOf = (area: ViewportBounds): MapView => {
+  const span = spanOf(area)
+  return {
+    latitude: (area.southWest.latitude + area.northEast.latitude) / 2,
+    longitude: (area.southWest.longitude + area.northEast.longitude) / 2,
+    zoom: Math.max(span.latitude, span.longitude) < 0.2 ? 13 : 11,
+  }
+}
+
 export function useFoodMapViewport(point: GeoPoint | undefined) {
-  const [view, setView] = useState(DISCOVERY_START_VIEW)
-  const [bounds, setBounds] = useState<ViewportBounds | undefined>(
-    discoveryBoundsAround(DISCOVERY_START_VIEW),
-  )
+  const [view, setView] = useState(START_VIEW)
+  const [bounds, setBounds] = useState<ViewportBounds | undefined>(boundsAround(START_VIEW))
   const [region, setRegion] = useState("")
   const [pending, setPending] = useState(false)
   const followLocation = useRef(true)
   const userMoved = useRef(false)
   const requestedView = useRef(view)
   const currentViewport = useRef<MapViewportSnapshot>(undefined)
+
   const interact = useCallback(() => {
     followLocation.current = false
   }, [])
-  const requestLocation = useCallback(() => {
-    followLocation.current = true
-    userMoved.current = false
-    setPending(false)
-  }, [])
-  const markUserMovement = useCallback(() => {
-    interact()
-    userMoved.current = true
-  }, [interact])
-  const moveTo = useCallback((next: MapView) => {
+  const settle = useCallback((next: MapView) => {
     requestedView.current = next
     userMoved.current = false
-    setView(next)
     setPending(false)
   }, [])
+
   useEffect(() => {
     if (!point || !followLocation.current) return
+    const next = { ...point, zoom: 14 }
     setRegion("")
-    setBounds(discoveryBoundsAround(point))
-    moveTo({ ...point, zoom: 14 })
-  }, [point, moveTo])
+    setBounds(boundsAround(point))
+    settle(next)
+    setView(next)
+  }, [point, settle])
+
   const onViewportChanged = useCallback((snapshot: MapViewportSnapshot) => {
     currentViewport.current = snapshot
     if (!userMoved.current) return
     const expected = requestedView.current
-    const { southWest, northEast } = snapshot.bounds
-    setPending(
-      snapshot.view.zoom !== expected.zoom ||
-        Math.abs(snapshot.view.latitude - expected.latitude) >
-          (northEast.latitude - southWest.latitude) * 0.08 ||
-        Math.abs(snapshot.view.longitude - expected.longitude) >
-          (northEast.longitude - southWest.longitude) * 0.08,
-    )
+    const span = spanOf(snapshot.bounds)
+    const moved = (axis: keyof GeoPoint) =>
+      Math.abs(snapshot.view[axis] - expected[axis]) > span[axis] * MOVEMENT_TOLERANCE
+    setPending(snapshot.view.zoom !== expected.zoom || moved("latitude") || moved("longitude"))
   }, [])
-  const applyArea = useCallback(() => {
-    if (!currentViewport.current) return
-    interact()
-    setRegion("")
-    setBounds(currentViewport.current.bounds)
-    requestedView.current = currentViewport.current.view
-    userMoved.current = false
-    setPending(false)
-  }, [interact])
-  const chooseRegion = useCallback(
-    (id: string, area: ViewportBounds | undefined) => {
-      interact()
-      setRegion(id)
-      setBounds(undefined)
-      moveTo(
-        area
-          ? {
-              latitude: (area.southWest.latitude + area.northEast.latitude) / 2,
-              longitude: (area.southWest.longitude + area.northEast.longitude) / 2,
-              zoom:
-                Math.max(
-                  area.northEast.latitude - area.southWest.latitude,
-                  area.northEast.longitude - area.southWest.longitude,
-                ) < 0.2
-                  ? 13
-                  : 11,
-            }
-          : DISCOVERY_NATIONAL_VIEW,
-      )
-    },
-    [interact, moveTo],
-  )
+
   return {
     view,
     bounds,
     region,
     pending,
     interact,
-    markUserMovement,
-    requestLocation,
     onViewportChanged,
-    applyArea,
-    chooseRegion,
+    markUserMovement: () => {
+      interact()
+      userMoved.current = true
+    },
+    requestLocation: () => {
+      followLocation.current = true
+      userMoved.current = false
+      setPending(false)
+    },
+    applyArea: () => {
+      if (!currentViewport.current) return
+      interact()
+      setRegion("")
+      setBounds(currentViewport.current.bounds)
+      settle(currentViewport.current.view)
+    },
+    /** Search one region, or the whole country when no area is given. */
+    chooseRegion: (id: string, area?: ViewportBounds) => {
+      const next = area ? viewOf(area) : NATIONAL_VIEW
+      interact()
+      setRegion(id)
+      setBounds(undefined)
+      settle(next)
+      setView(next)
+    },
   }
 }

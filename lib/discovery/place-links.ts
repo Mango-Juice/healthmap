@@ -8,3 +8,15 @@ export const buildDiscoveryPlaceInfoUrl = (place: PlaceLinkTarget): string => {
   const region = place.address.trim().split(/\s+/u).slice(0, 2).join(" ")
   return `https://map.naver.com/p/search/${encodeURIComponent(`${region} ${name}`.trim())}`
 }
+
+export const buildDirectionsUrl = ({
+  latitude,
+  longitude,
+  name,
+}: Pick<DiscoveryPlaceDto, "latitude" | "longitude" | "name">): string =>
+  `https://map.naver.com/index.nhn?${new URLSearchParams({
+    elng: String(longitude),
+    elat: String(latitude),
+    etext: name,
+    menu: "route",
+  })}`

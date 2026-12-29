@@ -88,7 +88,7 @@
 }
 
 .recovery:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-focus-ring);
 }
 
@@ -99,11 +99,5 @@
 @media (max-width: 480px) {
   .content {
     padding: var(--hm-space-8) var(--hm-space-6);
-  }
-}
-
-@media (forced-colors: active) {
-  .recovery:focus-visible {
-    outline: var(--hm-focus-ring) solid CanvasText;
   }
 }

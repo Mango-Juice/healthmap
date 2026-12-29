@@ -1,0 +1,9 @@
+.visuallyHidden {
+  block-size: var(--hm-visually-hidden-size);
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  inline-size: var(--hm-visually-hidden-size);
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}

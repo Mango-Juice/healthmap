@@ -1,0 +1,86 @@
+@keyframes discovery-spin {
+  to {
+    transform: rotate(var(--hm-spinner-turn));
+  }
+}
+
+.mapState {
+  align-content: center;
+  background: var(--hm-surface);
+  border: var(--hm-border-width) solid var(--hm-border);
+  border-radius: var(--hm-radius-panel);
+  box-shadow: var(--hm-shadow-detail);
+  color: var(--hm-green-800);
+  display: grid;
+  gap: var(--hm-space-3);
+  inset: 50% auto auto 50%;
+  justify-items: center;
+  max-inline-size: min(24rem, calc(100% - var(--hm-space-8)));
+  padding: var(--hm-space-6);
+  position: absolute;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  z-index: var(--hm-layer-controls);
+}
+
+.mapState[data-tone="error"] {
+  background: var(--hm-error-wash);
+  border-color: var(--hm-error);
+  color: var(--hm-error);
+}
+
+.mapState > svg {
+  block-size: var(--hm-icon-lg);
+  inline-size: var(--hm-icon-lg);
+}
+
+.locateControl {
+  position: absolute;
+  inset-block-start: var(--hm-space-3);
+  inset-inline-end: var(--hm-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--hm-space-1);
+  min-block-size: var(--hm-control-min);
+  padding-inline: var(--hm-space-2);
+  background: var(--hm-surface);
+  color: var(--hm-green-800);
+  border: var(--hm-border-width) solid var(--hm-border-strong);
+  border-radius: var(--hm-radius-control);
+  box-shadow: var(--hm-shadow-control);
+  font: inherit;
+  font-size: var(--hm-type-caption);
+  cursor: pointer;
+  z-index: var(--hm-layer-controls);
+}
+
+.locateControl svg {
+  inline-size: var(--hm-icon-md);
+  block-size: var(--hm-icon-md);
+}
+
+.locateControl:disabled {
+  color: var(--hm-ink-muted);
+  cursor: wait;
+}
+
+.mapState[role="status"] > svg {
+  animation: discovery-spin var(--hm-motion-spinner) linear infinite;
+}
+
+.locateControl:focus-visible {
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
+  outline-offset: var(--hm-space-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapState[role="status"] > svg {
+    animation: none;
+  }
+}
+
+@media (max-width: 899px) {
+  button.locateControl::before {
+    inset-block: calc(var(--hm-space-1) + 2 * var(--hm-border-width));
+  }
+}

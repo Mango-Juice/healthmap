@@ -2,18 +2,19 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { z } from "zod"
-import { type Suggestion, type SuggestionResult, SuggestionSchema } from "./contracts.ts"
+import { type Suggestion, type SuggestionResult, SuggestionSchema } from "./contracts"
 
-const RowSchema = z
-  .object({
-    submission: SuggestionSchema,
-    actor: z.string(),
-    fingerprint: z.string(),
-    receivedAt: z.number(),
-    status: z.literal("pending"),
-  })
-  .strict()
-const RowsSchema = z.array(RowSchema).max(1000)
+const RowsSchema = z
+  .array(
+    z.strictObject({
+      submission: SuggestionSchema,
+      actor: z.string(),
+      fingerprint: z.string(),
+      receivedAt: z.number(),
+      status: z.literal("pending"),
+    }),
+  )
+  .max(1000)
 
 export const suggestionFingerprint = (submission: Suggestion): string =>
   createHash("sha256")

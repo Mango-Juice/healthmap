@@ -1,238 +1,131 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { captureProductAnalytics } from "../../lib/analytics/browser"
 import {
   type DiscoveryPlacesResponse,
   DiscoveryPlacesResponseSchema,
   type DiscoveryRegionsResponse,
   DiscoveryRegionsResponseSchema,
 } from "../../lib/discovery/dto"
-import type { DiscoveryFilter, DiscoveryIngredientFilter } from "../../lib/discovery/menu-selection"
-import { normalizeDiscoveryQuery } from "../../lib/domain/discovery"
-import type { ViewportBounds } from "../../lib/domain/viewport"
-import { fetchWithTransientRetry } from "../../lib/http/fetch-with-transient-retry"
-
-const REQUEST_TIMEOUT_MS = 10_000
+import type { DiscoveryFilter } from "../../lib/discovery/menu-selection"
+import { normalizeDiscoveryQuery } from "../../lib/discovery/query-contract"
+import type { ViewportBounds } from "../../lib/domain/geo"
+import { loadResource } from "../../lib/http/load-resource"
 
 type Query = {
-  readonly ready: boolean
   readonly bounds: ViewportBounds | undefined
   readonly region: string
   readonly query: string
   readonly filter: DiscoveryFilter
-  readonly ingredient: DiscoveryIngredientFilter
-  readonly onFirstPageSuccess?: ((normalizedQuery: string, resultCount: number) => void) | undefined
-  readonly onFirstPageResult?:
-    | ((queryKind: "browse" | "search", filter: DiscoveryFilter, resultCount: number) => void)
-    | undefined
-  readonly onFirstPageFailure?:
-    | ((queryKind: "browse" | "search", reason: "network" | "http" | "invalid_response") => void)
-    | undefined
 }
 
-class DiscoveryQueryError extends Error {
-  readonly reason: "http" | "invalid_response"
+/** One shared array, so an empty list does not look like a new result on every render. */
+const NO_RESULTS: DiscoveryPlacesResponse["results"] = []
 
-  constructor(reason: "http" | "invalid_response") {
-    super(reason)
-    this.reason = reason
-  }
-}
+const resultCountBucket = (count: number) =>
+  count === 0 ? "0" : count <= 5 ? "1_5" : count <= 20 ? "6_20" : "21_plus"
 
-type DiscoveryRegionRequestConditions = Pick<Query, "filter" | "ingredient" | "query">
-
-export const buildDiscoveryRegionRequestUrl = (input: DiscoveryRegionRequestConditions): string => {
-  const params = new URLSearchParams({
-    mode: "regions",
-    filter: input.filter,
-    ingredient: input.ingredient,
-  })
-  if (input.query.trim()) params.set("query", input.query)
-  return `/api/places?${params.toString()}`
-}
-
-export function useFoodMapQuery(input: Query) {
+export function useFoodMapQuery({ bounds, region, query, filter }: Query) {
   const [regions, setRegions] = useState<DiscoveryRegionsResponse>()
+  const [regionsStatus, setRegionsStatus] = useState<"loading" | "ready" | "failed">("loading")
   const [page, setPage] = useState<DiscoveryPlacesResponse>()
   const [loading, setLoading] = useState(true)
   const [failedRequestId, setFailedRequestId] = useState<string>()
-  const [regionsFailed, setRegionsFailed] = useState(false)
-  const [regionsLoading, setRegionsLoading] = useState(true)
   const [retry, setRetry] = useState(0)
   const [cursor, setCursor] = useState<{ readonly key: string; readonly value: string }>()
-  const active = useRef(0)
-  const reportedRequest = useRef(0)
-  const regionsActive = useRef(0)
-  const params = new URLSearchParams({
-    mode: "places",
-    filter: input.filter,
-    ingredient: input.ingredient,
-    limit: "50",
-  })
-  if (input.query.trim()) params.set("query", input.query)
-  if (input.region) params.set("region", input.region)
-  if (input.bounds) {
-    params.set("south", String(input.bounds.southWest.latitude))
-    params.set("west", String(input.bounds.southWest.longitude))
-    params.set("north", String(input.bounds.northEast.latitude))
-    params.set("east", String(input.bounds.northEast.longitude))
+  const search = useRef({ query: "", captured: false })
+
+  const nationwide = new URLSearchParams({ filter, ingredient: "all" })
+  if (query.trim()) nationwide.set("query", query)
+  const regionsUrl = `/api/places?mode=regions&${nationwide}`
+  // A new object on each retry is what sends the same request again.
+  const regionsRequest = useMemo(() => ({ url: regionsUrl, retry }), [regionsUrl, retry])
+
+  const nearby = new URLSearchParams(nationwide)
+  if (region) nearby.set("region", region)
+  if (bounds) {
+    nearby.set("south", String(bounds.southWest.latitude))
+    nearby.set("west", String(bounds.southWest.longitude))
+    nearby.set("north", String(bounds.northEast.latitude))
+    nearby.set("east", String(bounds.northEast.longitude))
   }
-  const key = params.toString()
-  const request = useMemo(() => ({ key, retry }), [key, retry])
-  const requestId = `${key}\u0000${retry}`
-  const failed = failedRequestId === requestId
-  const regionRequestUrl = useMemo(
-    () =>
-      buildDiscoveryRegionRequestUrl({
-        query: input.query,
-        filter: input.filter,
-        ingredient: input.ingredient,
-      }),
-    [input.filter, input.ingredient, input.query],
-  )
-  const regionRequest = useMemo(() => ({ url: regionRequestUrl, retry }), [regionRequestUrl, retry])
+  const key = `mode=places&limit=50&${nearby}`
   const [loadedKey, setLoadedKey] = useState(key)
-  const current = loadedKey === key
+  const requestId = `${key}\u0000${retry}`
   const requestCursor = cursor?.key === key ? cursor.value : undefined
+  const current = loadedKey === key
+  const failed = failedRequestId === requestId
+
   useEffect(() => {
-    const controller = new AbortController()
-    const generation = ++regionsActive.current
     setRegions(undefined)
-    setRegionsFailed(false)
-    setRegionsLoading(true)
-    const timeout = window.setTimeout(() => {
-      if (controller.signal.aborted || generation !== regionsActive.current) return
-      setRegionsFailed(true)
-      setRegionsLoading(false)
-      controller.abort()
-    }, REQUEST_TIMEOUT_MS)
-    void fetchWithTransientRetry(regionRequest.url, controller.signal)
-      .then(async (response) => {
-        if (!response.ok) throw new TypeError("Discovery regions unavailable")
-        const parsed = DiscoveryRegionsResponseSchema.parse(await response.json())
-        if (controller.signal.aborted || generation !== regionsActive.current) return
-        window.clearTimeout(timeout)
-        setRegions(parsed)
-        setRegionsLoading(false)
-      })
-      .catch((error: unknown) => {
-        if (
-          error instanceof Error &&
-          !controller.signal.aborted &&
-          generation === regionsActive.current
-        ) {
-          window.clearTimeout(timeout)
-          setRegionsFailed(true)
-          setRegionsLoading(false)
-        }
-      })
-    return () => {
-      window.clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [regionRequest])
+    setRegionsStatus("loading")
+    return loadResource(
+      regionsRequest.url,
+      DiscoveryRegionsResponseSchema,
+      (value) => {
+        setRegions(value)
+        setRegionsStatus("ready")
+      },
+      () => setRegionsStatus("failed"),
+    )
+  }, [regionsRequest])
+
   useEffect(() => {
-    const generation = ++active.current
-    if (!input.ready) {
-      setFailedRequestId(undefined)
-      return
-    }
-    const controller = new AbortController()
-    const localRequestKey = generation
+    const normalizedQuery = normalizeDiscoveryQuery(query)
+    const query_kind = normalizedQuery ? "search" : "browse"
+    if (search.current.query !== normalizedQuery)
+      search.current = { query: normalizedQuery, captured: false }
     if (!requestCursor) setCursor(undefined)
     setLoading(true)
     setFailedRequestId(undefined)
-    const timeout = window.setTimeout(() => {
-      if (controller.signal.aborted || generation !== active.current) return
-      setFailedRequestId(requestId)
-      setLoading(false)
-      controller.abort()
-      if (!requestCursor && reportedRequest.current !== localRequestKey) {
-        reportedRequest.current = localRequestKey
-        input.onFirstPageFailure?.(
-          normalizeDiscoveryQuery(input.query).length === 0 ? "browse" : "search",
-          "network",
-        )
-      }
-    }, REQUEST_TIMEOUT_MS)
-    const url = `/api/places?${request.key}${requestCursor ? `&cursor=${encodeURIComponent(requestCursor)}` : ""}`
-    void fetchWithTransientRetry(url, controller.signal)
-      .then(async (response) => {
-        if (!response.ok) throw new DiscoveryQueryError("http")
-        let payload: unknown
-        try {
-          payload = await response.json()
-        } catch {
-          throw new DiscoveryQueryError("invalid_response")
-        }
-        const parsedResult = DiscoveryPlacesResponseSchema.safeParse(payload)
-        if (!parsedResult.success) throw new DiscoveryQueryError("invalid_response")
-        const parsed = parsedResult.data
-        if (controller.signal.aborted || generation !== active.current) return
-        window.clearTimeout(timeout)
+    return loadResource(
+      `/api/places?${key}${requestCursor ? `&cursor=${encodeURIComponent(requestCursor)}` : ""}`,
+      DiscoveryPlacesResponseSchema,
+      (next) => {
         setPage((previous) =>
           requestCursor && previous
-            ? { ...parsed, results: [...previous.results, ...parsed.results] }
-            : parsed,
+            ? { ...next, results: [...previous.results, ...next.results] }
+            : next,
         )
         setLoadedKey(key)
         setLoading(false)
-        const normalizedQuery = normalizeDiscoveryQuery(input.query)
-        if (!requestCursor && reportedRequest.current !== localRequestKey) {
-          reportedRequest.current = localRequestKey
-          const queryKind = normalizedQuery.length === 0 ? "browse" : "search"
-          input.onFirstPageResult?.(queryKind, input.filter, parsed.total)
-          if (normalizedQuery) input.onFirstPageSuccess?.(normalizedQuery, parsed.total)
-        }
-      })
-      .catch((error: unknown) => {
-        if (error instanceof Error && !controller.signal.aborted && generation === active.current) {
-          window.clearTimeout(timeout)
-          setFailedRequestId(requestId)
-          setLoading(false)
-          if (!requestCursor && reportedRequest.current !== localRequestKey) {
-            reportedRequest.current = localRequestKey
-            input.onFirstPageFailure?.(
-              normalizeDiscoveryQuery(input.query).length === 0 ? "browse" : "search",
-              error instanceof DiscoveryQueryError ? error.reason : "network",
-            )
-          }
-        }
-      })
-    return () => {
-      window.clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [
-    key,
-    request,
-    requestId,
-    input.ready,
-    input.filter,
-    input.onFirstPageFailure,
-    input.onFirstPageResult,
-    input.onFirstPageSuccess,
-    input.query,
-    requestCursor,
-  ])
+        if (requestCursor) return
+        const result_count_bucket = resultCountBucket(next.total)
+        captureProductAnalytics({
+          event: "catalog_result_received",
+          properties: { query_kind, filter, result_count_bucket },
+        })
+        if (!normalizedQuery || search.current.captured) return
+        search.current.captured = true
+        captureProductAnalytics({ event: "search_used", properties: { result_count_bucket } })
+      },
+      (reason) => {
+        setFailedRequestId(requestId)
+        setLoading(false)
+        if (!requestCursor)
+          captureProductAnalytics({
+            event: "catalog_request_failed",
+            properties: { query_kind, reason },
+          })
+      },
+    )
+  }, [filter, key, query, requestCursor, requestId])
+
+  const loaded = current ? page : undefined
+  const nextCursor = loaded?.nextCursor
   return {
-    regions,
-    sortBasis: input.ready && current ? page?.sortBasis : undefined,
-    sortOrigin: input.ready && current ? page?.sortOrigin : undefined,
-    results: input.ready && current ? (page?.results ?? []) : [],
-    total: input.ready ? (current ? (page?.total ?? 0) : 0) : (regions?.total ?? 0),
-    loading: input.ready && !failed && (loading || !current),
+    sortBasis: loaded?.sortBasis,
+    sortOrigin: loaded?.sortOrigin,
+    results: loaded?.results ?? NO_RESULTS,
+    total: loaded?.total ?? 0,
+    loading: !failed && (loading || !current),
     failed,
-    regionsFailed,
-    regionsLoading,
-    loadMore:
-      input.ready && current && page?.nextCursor
-        ? () => {
-            if (page.nextCursor) setCursor({ key, value: page.nextCursor })
-          }
-        : undefined,
+    loadMore: nextCursor ? () => setCursor({ key, value: nextCursor }) : undefined,
     retry: () => {
       setCursor(undefined)
       setRetry((value) => value + 1)
     },
+    regions,
+    regionsStatus,
     retryRegions: () => setRetry((value) => value + 1),
   }
 }

@@ -1,172 +1,114 @@
-import { createServer } from "node:http"
+import { once } from "node:events"
+import { createServer, type Server } from "node:http"
+import type { AddressInfo } from "node:net"
+import { buffer } from "node:stream/consumers"
 import { gunzipSync } from "node:zlib"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { z } from "zod"
-import { captureProductAnalytics, initializeProductAnalytics } from "../../lib/analytics/browser"
-import {
-  ANALYTICS_ANONYMOUS_ID_STORAGE_KEY,
-  ANALYTICS_OPT_OUT_STORAGE_KEY,
-  type AnalyticsStorage,
-} from "../../lib/analytics/privacy-safe"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const WirePayloadSchema = z.object({
-  batch: z.array(
-    z.object({
-      distinct_id: z.uuid(),
-      event: z.literal("place_opened"),
-      properties: z.record(z.string(), z.unknown()),
-    }),
-  ),
-})
+const OPT_OUT_KEY = "healthmap.analytics.opt-out.v1"
+const MAP_VIEWED = { event: "map_viewed", properties: { source: "direct" } } as const
+const SEARCH_USED = { event: "search_used", properties: { result_count_bucket: "1_5" } } as const
 
-class MemoryStorage implements AnalyticsStorage {
-  readonly values = new Map<string, string>()
+const received: string[] = []
+const storage = new Map<string, string>()
+let server: Server
+let storageAcceptsWrites = true
 
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null
-  }
+const receivedEvents = () =>
+  received.flatMap((body): { readonly event: string }[] => JSON.parse(body).batch)
 
-  setItem(key: string, value: string): void {
-    this.values.set(key, value)
-  }
+/** Loads the module as a new page would, for a visitor who has already consented. */
+const openConsentedPage = async () => {
+  vi.resetModules()
+  const analytics = await import("../../lib/analytics/browser")
+  const { port } = server.address() as AddressInfo
+  const connect = () =>
+    analytics.initializeProductAnalytics({
+      key: "integration-public-key",
+      url: `http://127.0.0.1:${port}`,
+    })
+  return { ...analytics, connect }
 }
 
-const installBrowserEnvironment = (storage: AnalyticsStorage): void => {
+beforeEach(async () => {
+  received.length = 0
+  storage.clear()
+  storage.set(OPT_OUT_KEY, "false")
+  storageAcceptsWrites = true
+  server = createServer(async (request, response) => {
+    const body = await buffer(request)
+    received.push((body[0] === 0x1f ? gunzipSync(body) : body).toString("utf8"))
+    response.setHeader("content-type", "application/json").end('{"status":1}')
+  }).listen(0, "127.0.0.1")
+  await once(server, "listening")
   vi.stubGlobal("window", {
-    devicePixelRatio: 1,
     document: { referrer: "https://referrer.test/private" },
-    localStorage: storage,
-    location: {
-      host: "healthmap.test",
-      href: "https://healthmap.test/?q=private",
-      pathname: "/",
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (!storageAcceptsWrites) throw new DOMException("full", "QuotaExceededError")
+        storage.set(key, value)
+      },
     },
+    location: { host: "healthmap.test", href: "https://healthmap.test/?q=private", pathname: "/" },
     navigator: { userAgent: "SensitiveBrowser", vendor: "SensitiveVendor" },
     screen: { height: 800, width: 1280 },
   })
-}
+})
 
-describe("actual PostHog HTTP transport", () => {
-  afterEach(() => {
-    globalThis.healthmapAnalyticsLifecycle = undefined
-    vi.unstubAllGlobals()
+afterEach(() => {
+  vi.unstubAllGlobals()
+  server.close()
+})
+
+it("delivers one approved event over HTTP with only its bounded properties", async () => {
+  const page = await openConsentedPage()
+  page.connect()
+  page.captureProductAnalytics(SEARCH_USED)
+
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(receivedEvents()).toEqual([
+    expect.objectContaining({
+      distinct_id: storage.get("healthmap.analytics.anonymous-id.v1"),
+      event: "search_used",
+      properties: { $geoip_disable: true, result_count_bucket: "1_5" },
+    }),
+  ])
+  expect(received.join()).not.toMatch(/private|Sensitive|healthmap\.test/u)
+})
+
+describe("a withdrawal that the browser cannot store", () => {
+  /** The first event to arrive after consent returns proves that nothing was sent before it. */
+  const expectNothingSentBefore = async (page: Awaited<ReturnType<typeof openConsentedPage>>) => {
+    expect(storage.get(OPT_OUT_KEY)).toBe("false")
+    page.setProductAnalyticsOptOut(false)
+    page.captureProductAnalytics(SEARCH_USED)
+    await vi.waitFor(() => expect(received).not.toHaveLength(0))
+    expect(receivedEvents().map(({ event }) => event)).toEqual(["search_used"])
+  }
+
+  it("stops a connected page, even when analytics is set up again", async () => {
+    const page = await openConsentedPage()
+    page.connect()
+    storageAcceptsWrites = false
+
+    page.setProductAnalyticsOptOut(true)
+    page.captureProductAnalytics(MAP_VIEWED)
+    page.connect()
+    page.captureProductAnalytics(MAP_VIEWED)
+
+    await expectNothingSentBefore(page)
   })
 
-  it("Given a bounded local capture endpoint, when one approved event flushes, then one privacy-safe wire request arrives", async () => {
-    // Given
-    const chunks: Buffer[] = []
-    let requestCount = 0
-    let resolveRequest: (() => void) | undefined
-    const requestReceived = new Promise<void>((resolve) => {
-      resolveRequest = resolve
-    })
-    const server = createServer((request, response) => {
-      requestCount += 1
-      request.on("data", (chunk: unknown) => {
-        if (Buffer.isBuffer(chunk)) chunks.push(chunk)
-      })
-      request.on("end", () => {
-        response.writeHead(200, { "content-type": "application/json" })
-        response.end('{"status":1}')
-        resolveRequest?.()
-      })
-    })
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject)
-      server.listen(0, "127.0.0.1", resolve)
-    })
-    const address = server.address()
-    if (typeof address !== "object" || address === null)
-      throw new TypeError("Capture server did not receive a TCP port")
-    const storage = new MemoryStorage()
-    installBrowserEnvironment(storage)
-    storage.setItem(ANALYTICS_OPT_OUT_STORAGE_KEY, "false")
-    let wireEvidence:
-      | {
-          readonly distinctIdMatchesLocal: boolean
-          readonly event: string
-          readonly forbiddenMatches: readonly string[]
-          readonly properties: Readonly<Record<string, unknown>>
-          readonly requestCount: number
-        }
-      | undefined
+  it("drops events held before the connection and those that follow", async () => {
+    const page = await openConsentedPage()
+    storageAcceptsWrites = false
+    page.captureProductAnalytics(MAP_VIEWED)
 
-    try {
-      initializeProductAnalytics({
-        host: `http://127.0.0.1:${address.port}`,
-        key: "integration-public-key",
-        playwrightTest: "1",
-        testAllowHttpLoopback: "1",
-      })
-      await Promise.resolve()
+    page.setProductAnalyticsOptOut(true)
+    page.captureProductAnalytics(MAP_VIEWED)
+    page.connect()
 
-      // When
-      captureProductAnalytics({
-        event: "place_opened",
-        properties: { place_id: "6dd657be-fc3b-4bb8-8e67-fabbee0f2e01", source: "map" },
-      })
-      const client = globalThis.healthmapAnalyticsLifecycle?.client
-      if (client === null || client === undefined) throw new Error("analytics client did not start")
-      await client.flush()
-      await requestReceived
-
-      // Then
-      expect(requestCount).toBe(1)
-      const encoded = Buffer.concat(chunks)
-      const decoded = encoded[0] === 0x1f && encoded[1] === 0x8b ? gunzipSync(encoded) : encoded
-      const payload = WirePayloadSchema.parse(JSON.parse(decoded.toString("utf8")))
-      expect(payload.batch).toHaveLength(1)
-      expect(payload.batch[0]).toEqual(
-        expect.objectContaining({
-          distinct_id: storage.getItem(ANALYTICS_ANONYMOUS_ID_STORAGE_KEY),
-          event: "place_opened",
-          properties: {
-            $geoip_disable: true,
-            place_id: "6dd657be-fc3b-4bb8-8e67-fabbee0f2e01",
-            source: "map",
-          },
-        }),
-      )
-      const serialized = decoded.toString("utf8")
-      for (const forbidden of [
-        "$browser",
-        "$current_url",
-        "$device",
-        "$device_id",
-        "$host",
-        "$os",
-        "$pathname",
-        "$referrer",
-        "$session_id",
-        "$window_id",
-        "?q=private",
-        "SensitiveBrowser",
-        "SensitiveVendor",
-        "coordinates",
-        "address",
-        "menu",
-        "37.5007",
-        "127.0328",
-      ])
-        expect(serialized).not.toContain(forbidden)
-      wireEvidence = {
-        distinctIdMatchesLocal:
-          payload.batch[0]?.distinct_id === storage.getItem(ANALYTICS_ANONYMOUS_ID_STORAGE_KEY),
-        event: payload.batch[0]?.event ?? "",
-        forbiddenMatches: [],
-        properties: payload.batch[0]?.properties ?? {},
-        requestCount,
-      }
-    } finally {
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => {
-          if (error === undefined) resolve()
-          else reject(error)
-        })
-      })
-    }
-    expect(server.listening).toBe(false)
-    if (wireEvidence === undefined) throw new TypeError("Wire evidence was not captured")
-    process.stdout.write(`ANALYTICS_WIRE_EVIDENCE ${JSON.stringify(wireEvidence)}\n`)
+    await expectNothingSentBefore(page)
   })
 })

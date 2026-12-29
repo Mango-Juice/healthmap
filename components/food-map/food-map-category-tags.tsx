@@ -1,19 +1,19 @@
 import Image from "next/image"
 import type { DiscoveryMenuDto as DiscoveryMenu } from "../../lib/discovery/dto"
 import {
-  DISCOVERY_LABELS,
+  DISCOVERY_FILTERS,
   type DiscoveryTag,
   discoveryCategoryIcon,
   discoveryTagsForMenu,
   markerCategoryForMenus,
 } from "../../lib/discovery/menu-selection"
-import styles from "./food-map-discovery.module.css"
+import styles from "./food-map-category-tags.module.css"
 
 function FoodMapCategoryTag({ category }: { readonly category: DiscoveryTag }) {
   return (
     <span data-category={category}>
       <Image alt="" src={discoveryCategoryIcon(category)} width={16} height={20} />
-      {DISCOVERY_LABELS[category]}
+      {DISCOVERY_FILTERS.find(({ value }) => value === category)?.label}
     </span>
   )
 }

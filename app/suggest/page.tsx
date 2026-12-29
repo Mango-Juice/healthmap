@@ -1,20 +1,20 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { SuggestionForm } from "../../components/suggestions/suggestion-form"
-import styles from "../../components/suggestions/suggestion-form.module.css"
-import { ArrowLeftIcon } from "../../components/ui/health-map-icons"
+import { Icon } from "../../components/ui/health-map-icons"
 import type { DiscoveryPlaceDto } from "../../lib/discovery/dto"
 import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { DiscoveryReadError, getDiscoveryPlace } from "../../lib/discovery/server"
 import { PlaceIdSchema } from "../../lib/domain/contracts"
 import { SuggestionUrlSchema } from "../../lib/suggestions/contracts"
+import { acceptsSuggestions } from "../../lib/suggestions/server"
+import styles from "./suggest.module.css"
 
 export const metadata: Metadata = {
   title: "장소·메뉴 제안 | 건강식 지도",
   robots: { index: false, follow: false },
 }
 
-// biome-ignore lint/style/noDefaultExport: Next.js page entry point.
 export default async function SuggestPage({
   searchParams,
 }: {
@@ -37,18 +37,13 @@ export default async function SuggestPage({
     : legacyUrl.success
       ? legacyUrl.data
       : ""
-  const local = process.env["NODE_ENV"] === "development" && !process.env["VERCEL"]
-  const configured =
-    (process.env["HEALTHMAP_SUGGESTION_HASH_SECRET"]?.length ?? 0) >= 32 &&
-    Boolean(process.env["HEALTHMAP_SUGGESTION_SERVICE_KEY"]) &&
-    URL.parse(process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "")?.protocol === "https:"
-  const accepting = local || configured
+  const accepting = acceptsSuggestions()
   return (
     <main className={styles["page"]}>
       <div className={styles["container"]}>
         <nav aria-label="제안 페이지" className={styles["topbar"]}>
           <Link href="/">
-            <ArrowLeftIcon />
+            <Icon name="arrow-left" />
             <span>지도로 돌아가기</span>
           </Link>
           <span>건강식 지도</span>

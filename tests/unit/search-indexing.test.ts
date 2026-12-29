@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import robots from "../../app/robots"
 import sitemap from "../../app/sitemap"
-import { getIndexableSiteUrl } from "../../lib/search-indexing"
+import { getIndexableSiteUrl } from "../../lib/site-url"
 
 const siteUrl = "https://healthmap-hazel.vercel.app/"
 
@@ -39,17 +39,16 @@ describe("public search indexing", () => {
     }
     for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value)
 
-    expect(getIndexableSiteUrl(environment)).toBeNull()
+    expect(getIndexableSiteUrl()).toBeNull()
     expect(sitemap()).toEqual([])
     expect(robots()).toEqual({ rules: { userAgent: "*", disallow: "/" } })
   })
 
   it("supports a production server outside Vercel and normalizes the canonical URL", () => {
-    expect(
-      getIndexableSiteUrl({
-        NODE_ENV: "production",
-        NEXT_PUBLIC_SITE_URL: `${siteUrl}?q=test#map`,
-      }),
-    ).toBe(siteUrl)
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("VERCEL_ENV", undefined)
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", `${siteUrl}?q=test#map`)
+
+    expect(getIndexableSiteUrl()).toBe(siteUrl)
   })
 })

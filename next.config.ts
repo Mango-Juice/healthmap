@@ -1,8 +1,8 @@
 import type { NextConfig } from "next"
-import { securityHeadersConfig } from "./lib/security/headers"
+import { securityHeaders } from "./lib/security/headers"
 
 const nextConfig = {
-  ...securityHeadersConfig(),
+  headers: securityHeaders,
   distDir: process.env["PLAYWRIGHT_DIST_DIR"] ?? ".next",
   devIndicators: false,
   poweredByHeader: false,

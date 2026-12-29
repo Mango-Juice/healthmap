@@ -1,353 +1,198 @@
-import {
-  readDiscoverySheetGeometry,
-  waitForDiscoverySheetGeometry,
-  waitForDiscoverySheetReady,
-} from "./discovery-sheet-support"
+import type { Page } from "@playwright/test"
 import { expect, test } from "./map-test"
-import { installDiscoveryStartGeolocation } from "./test-geolocation"
+import {
+  collapseResults,
+  DESKTOP,
+  expandResults,
+  MOBILE,
+  openMap,
+  placeCards,
+} from "./places-support"
 
 test.describe.configure({ retries: 0 })
-test.use({ trace: "retain-on-failure", screenshot: "only-on-failure" })
-test.beforeEach(async ({ page }) => installDiscoveryStartGeolocation(page))
-test.afterEach(async ({ page }, testInfo) => {
-  if (testInfo.status === testInfo.expectedStatus || page.isClosed()) return
-  await testInfo.attach("sheet-failure-geometry", {
-    body: JSON.stringify(await readDiscoverySheetGeometry(page), null, 2),
-    contentType: "application/json",
+test.use({ trace: "retain-on-failure" })
+
+const SHORT = { width: 390, height: 640 }
+const PANEL = "section[aria-label='건강식 검색 결과']"
+
+const readSheet = (page: Page) =>
+  page.locator(PANEL).evaluate((panel) => {
+    const top = (element: Element | null) => element?.getBoundingClientRect().y ?? Number.NaN
+    const stack = panel.parentElement
+    return {
+      dragging: stack?.dataset["dragging"] === "true",
+      handleTop: top(panel.querySelector("[data-testid='food-map-drawer-handle']")),
+      height: panel.getBoundingClientRect().height,
+      moving: stack?.getAnimations().some(({ playState }) => playState === "running"),
+      top: top(panel),
+    }
   })
-})
+type Sheet = Awaited<ReturnType<typeof readSheet>>
 
-test("Given the mobile drawer toggle, When it is tapped, keyed, and dragged between measured stops, Then controls persist and the sheet follows before snapping", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto("/")
-  await waitForDiscoverySheetReady(page)
+/** Raw pointer input needs coordinates measured after layout and transitions settle. */
+const settledSheet = async (page: Page): Promise<Sheet> => {
+  let settled: Sheet | undefined
+  await expect(async () => {
+    const before = await readSheet(page)
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    settled = await readSheet(page)
+    expect(settled).toEqual({ ...before, moving: false })
+  }).toPass()
+  if (settled === undefined) throw new Error("The sheet never settled")
+  return settled
+}
 
-  const handle = page.getByTestId("food-map-drawer-handle")
-  const collapsedToggle = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
-  const collapsedY = await handle.evaluate((element) => element.getBoundingClientRect().y)
+const openSheet = async (page: Page, viewport = SHORT): Promise<Sheet> => {
+  await openMap(page, viewport)
+  // A server-rendered button can precede hydration, so wait for client-driven state.
+  await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
+  await expect(expandResults(page)).toHaveAttribute("aria-busy", "false")
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  return settledSheet(page)
+}
 
-  await collapsedToggle.click()
-  const expandedToggle = page.getByRole("button", { name: "검색 결과 접기", exact: true })
-  await expect(expandedToggle).toHaveAttribute("aria-expanded", "true")
-  await expandedToggle.focus()
-  await page.keyboard.press("Enter")
-  await expect(collapsedToggle).toHaveAttribute("aria-expanded", "false")
-  await waitForDiscoverySheetGeometry(page)
-
-  const box = await collapsedToggle.boundingBox()
+const pressToggle = async (page: Page) => {
+  const box = await expandResults(page).boundingBox()
   if (box === null) throw new Error("drawer toggle geometry missing")
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y - 9)
-  await page.mouse.move(x, y - 360, { steps: 4 })
+  return async (distance: number) => {
+    await page.mouse.move(x, y - 9)
+    await page.mouse.move(x, y - distance, { steps: 4 })
+    await expect.poll(async () => (await readSheet(page)).dragging).toBe(true)
+  }
+}
 
-  const intermediate = await handle.evaluate((element) => ({
-    dragging: element
-      .closest("section[aria-label='건강식 검색 결과']")
-      ?.parentElement?.getAttribute("data-dragging"),
-    y: element.getBoundingClientRect().y,
-  }))
-  expect(intermediate.dragging).toBe("true")
-  expect(intermediate.y).toBeLessThan(collapsedY - 40)
+const expectExpanded = (page: Page) =>
+  expect(collapseResults(page)).toHaveAttribute("aria-expanded", "true")
 
+test("the drawer toggle taps, keys, and drags between measured stops", async ({ page }) => {
+  const collapsed = await openSheet(page, MOBILE)
+  await expandResults(page).click()
+  await expectExpanded(page)
+  expect((await settledSheet(page)).handleTop).toBeLessThan(collapsed.handleTop - 50)
+  await collapseResults(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(expandResults(page)).toHaveAttribute("aria-expanded", "false")
+  await expect(expandResults(page)).toBeInViewport()
+  expect((await settledSheet(page)).handleTop).toBeCloseTo(collapsed.handleTop, 0)
+
+  const dragBy = await pressToggle(page)
+  await dragBy(360)
+  expect((await readSheet(page)).handleTop).toBeLessThan(collapsed.handleTop - 40)
   await page.mouse.up()
-  await expect(expandedToggle).toHaveAttribute("aria-expanded", "true")
-  await expect
-    .poll(() =>
-      handle.evaluate(
-        (element) =>
-          element.closest("section[aria-label='건강식 검색 결과']")?.parentElement?.dataset[
-            "dragging"
-          ],
-      ),
-    )
-    .toBeUndefined()
-
-  const geometry = await handle.evaluate((element, initialY) => {
-    const stack = element.closest("section[aria-label='건강식 검색 결과']")?.parentElement
-    const panel = element.closest("section[aria-label='건강식 검색 결과']")
-    const body = panel?.querySelector<HTMLElement>("[class*='scrollBody']")
-    return {
-      bodyClientHeight: body?.clientHeight ?? 0,
-      bodyScrollHeight: body?.scrollHeight ?? 0,
-      collapsedY: initialY,
-      expandedY: element.getBoundingClientRect().y,
-      inlineOffset: stack?.getAttribute("style") ?? "",
-    }
-  }, collapsedY)
-  expect(geometry.expandedY).toBeLessThan(collapsedY - 40)
-  await page.screenshot({ path: testInfo.outputPath("sheet-expanded-after-drag-375x812.png") })
-  await testInfo.attach("sheet-drag-geometry", {
-    body: Buffer.from(JSON.stringify({ intermediate, ...geometry }, null, 2)),
-    contentType: "application/json",
-  })
+  await expectExpanded(page)
+  const expanded = await settledSheet(page)
+  expect(expanded.dragging).toBe(false)
+  expect(expanded.handleTop).toBeLessThan(collapsed.handleTop - 40)
 })
 
-for (const startup of ["normal", "slow"] as const) {
-  test(`Given a short mobile viewport and ${startup} startup, When the sheet surface is inspected, Then direct manipulation is bounded to mobile`, async ({
+for (const slowdown of [1, 6]) {
+  test(`dragging stays separate from content scrolling with a ${slowdown}x slower processor`, async ({
     page,
     context,
-  }, testInfo) => {
-    if (startup === "slow") {
-      const session = await context.newCDPSession(page)
-      await session.send("Emulation.setCPUThrottlingRate", { rate: 6 })
-    }
-    await page.setViewportSize({ width: 390, height: 640 })
-    await page.goto("/")
-    await waitForDiscoverySheetReady(page)
-    const handle = page.getByTestId("food-map-drawer-handle")
-    const toggle = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
-    const box = await toggle.boundingBox()
-    if (box === null) throw new Error("short mobile drawer toggle geometry missing")
-    const x = box.x + box.width / 2
-    const y = box.y + box.height / 2
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x, y - 9)
-    await page.mouse.move(x, y - 360, { steps: 4 })
-    await expect
-      .poll(() =>
-        handle.evaluate(
-          (element) =>
-            element.closest("section[aria-label='건강식 검색 결과']")?.parentElement?.dataset[
-              "dragging"
-            ],
-        ),
-      )
-      .toBe("true")
+  }) => {
+    const session = await context.newCDPSession(page)
+    await session.send("Emulation.setCPUThrottlingRate", { rate: slowdown })
+    await openSheet(page)
+    const dragBy = await pressToggle(page)
+    await dragBy(360)
     await page.mouse.up()
-    await expect(page.getByRole("button", { name: "검색 결과 접기", exact: true })).toBeVisible()
-    await page.locator("[data-food-map-place-id]").first().click()
-    await page.getByRole("button", { name: "메뉴 펼치기", exact: true }).click()
-    const scrollTarget = await handle.evaluate((element) => {
-      const body = element
-        .closest("section[aria-label='건강식 검색 결과']")
-        ?.querySelector<HTMLElement>("[class*='scrollBody']")
-      if (body === null || body === undefined)
-        throw new Error("short mobile sheet scroll body missing")
-      const rect = body.getBoundingClientRect()
-      return {
-        clientHeight: body.clientHeight,
-        scrollHeight: body.scrollHeight,
-        x: rect.x + rect.width / 2,
-        y: rect.y + rect.height / 2,
-      }
-    })
-    expect(scrollTarget.scrollHeight).toBeGreaterThan(scrollTarget.clientHeight)
-    await page.mouse.move(scrollTarget.x, scrollTarget.y)
-    await page.mouse.wheel(0, 160)
-    await expect
-      .poll(() =>
-        handle.evaluate(
-          (element) =>
-            element
-              .closest("section[aria-label='건강식 검색 결과']")
-              ?.querySelector<HTMLElement>("[class*='scrollBody']")?.scrollTop ?? 0,
-        ),
-      )
-      .toBeGreaterThan(0)
-    const compactGeometry = await handle.evaluate((element) => {
-      const body = element
-        .closest("section[aria-label='건강식 검색 결과']")
-        ?.querySelector<HTMLElement>("[class*='scrollBody']")
-      return {
-        contentScrollTop: body?.scrollTop ?? 0,
-        dragging:
-          element.closest("section[aria-label='건강식 검색 결과']")?.parentElement?.dataset[
-            "dragging"
-          ] ?? null,
-        height: element.getBoundingClientRect().height,
-        y: element.getBoundingClientRect().y,
-      }
-    })
-    expect(compactGeometry.dragging).toBeNull()
-    await page.screenshot({ path: testInfo.outputPath("sheet-expanded-after-drag-390x640.png") })
+    await expectExpanded(page)
 
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(handle).toBeHidden()
-    const desktopGeometry = await page.evaluate(() => ({
-      drawerDragging: document.querySelector("[data-dragging]") !== null,
-      drawerVisible:
-        document.querySelector<HTMLElement>("[data-testid='food-map-drawer-handle']")
-          ?.offsetParent !== null,
-    }))
-    expect(desktopGeometry).toEqual({ drawerDragging: false, drawerVisible: false })
-    await page.screenshot({ path: testInfo.outputPath("desktop-pane-1280x800.png") })
-    await testInfo.attach("sheet-surface-geometry", {
-      body: Buffer.from(JSON.stringify({ compactGeometry, desktopGeometry }, null, 2)),
-      contentType: "application/json",
-    })
+    await placeCards(page).first().click()
+    await page.getByRole("button", { name: "메뉴 펼치기", exact: true }).click()
+    const body = page.locator(`${PANEL} [class*='scrollBody']`)
+    await body.hover()
+    await page.mouse.wheel(0, 160)
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    expect((await readSheet(page)).dragging).toBe(false)
+
+    await page.setViewportSize(DESKTOP)
+    await expect(page.getByTestId("food-map-drawer-handle")).toBeHidden()
+    expect((await readSheet(page)).dragging).toBe(false)
   })
 }
 
-test("Given an interrupted mobile drag, When pointer capture is cancelled, Then the committed stop is restored", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto("/")
-  await waitForDiscoverySheetReady(page)
-  const handle = page.getByTestId("food-map-drawer-handle")
-  const toggle = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
-  const initialY = await handle.evaluate((element) => element.getBoundingClientRect().y)
-  const box = await toggle.boundingBox()
-  if (box === null) throw new Error("cancel drawer toggle geometry missing")
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x, y - 9)
-  await page.mouse.move(x, y - 120, { steps: 2 })
-  await expect
-    .poll(() =>
-      handle.evaluate(
-        (element) =>
-          element.closest("section[aria-label='건강식 검색 결과']")?.parentElement?.dataset[
-            "dragging"
-          ],
-      ),
-    )
-    .toBe("true")
-  await toggle.dispatchEvent("pointercancel", { isPrimary: true, pointerId: 1 })
-  await expect
-    .poll(() => handle.evaluate((element) => element.getBoundingClientRect().y))
-    .toBeCloseTo(initialY, 0)
-  const cancellation = await handle.evaluate((element) => ({
-    dragging:
-      element.closest("section[aria-label='건강식 검색 결과']")?.parentElement?.dataset[
-        "dragging"
-      ] ?? null,
-    y: element.getBoundingClientRect().y,
-  }))
-  expect(cancellation.dragging).toBeNull()
-  await page.screenshot({ path: testInfo.outputPath("sheet-cancel-restored-375x812.png") })
-  await testInfo.attach("sheet-cancel-geometry", {
-    body: Buffer.from(JSON.stringify({ initialY, ...cancellation }, null, 2)),
-    contentType: "application/json",
-  })
+test("the sheet stays centred on the narrowest phones", async ({ page }) => {
+  await openSheet(page, { width: 320, height: 640 })
+  const box = await page.locator(PANEL).boundingBox()
+  expect(box).toMatchObject({ x: 8, width: 304 })
+})
+
+test("a cancelled pointer restores the committed stop", async ({ page }) => {
+  const initial = await openSheet(page, MOBILE)
+  const dragBy = await pressToggle(page)
+  await dragBy(120)
+  await expandResults(page).dispatchEvent("pointercancel", { isPrimary: true, pointerId: 1 })
+  await expect.poll(async () => (await readSheet(page)).handleTop).toBeCloseTo(initial.handleTop, 0)
+  expect((await readSheet(page)).dragging).toBe(false)
 })
 
 for (const resizeSource of ["viewport", "content"] as const) {
-  test(`Given an active mobile drag, When ${resizeSource} resizes, Then cancellation restores a usable collapsed sheet`, async ({
+  test(`a ${resizeSource} resize during a drag restores a usable collapsed sheet`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 640 })
-    await page.goto("/")
-    await waitForDiscoverySheetReady(page)
-    const initial = await readDiscoverySheetGeometry(page)
-    if (initial === null) throw new Error("initial resize geometry missing")
-    const toggle = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
-    const startDrag = async (distance = 120) => {
-      const box = await toggle.boundingBox()
-      if (box === null) throw new Error("resize drawer toggle geometry missing")
-      const x = box.x + box.width / 2
-      const y = box.y + box.height / 2
-      await page.mouse.move(x, y)
-      await page.mouse.down()
-      await page.mouse.move(x, y - 9)
-      await page.mouse.move(x, y - distance, { steps: 2 })
-      await expect.poll(async () => (await readDiscoverySheetGeometry(page))?.dragging).toBe("true")
-    }
-    await startDrag()
-    if (resizeSource === "viewport") {
-      await page.setViewportSize({ width: 390, height: 700 })
-    } else {
-      // Change an observed box without dispatching window.resize or a fake
-      // observer callback, exercising native ResizeObserver cancellation.
-      await page
-        .getByRole("region", { name: "건강식 검색 결과", exact: true })
-        .evaluate((panel) => {
-          panel.style.blockSize = `${panel.getBoundingClientRect().height - 40}px`
-        })
-    }
-    await expect.poll(async () => (await readDiscoverySheetGeometry(page))?.dragging).toBeNull()
+    const initial = await openSheet(page)
+    const toggle = expandResults(page)
+    const dragBy = await pressToggle(page)
+    await dragBy(120)
+    if (resizeSource === "viewport") await page.setViewportSize({ width: 390, height: 700 })
+    // Resizing the observed box exercises the native ResizeObserver without a window resize.
+    else
+      await page.locator(PANEL).evaluate((panel) => {
+        panel.style.blockSize = `${panel.getBoundingClientRect().height - 40}px`
+      })
+    await expect.poll(async () => (await readSheet(page)).dragging).toBe(false)
     await expect.poll(() => toggle.evaluate((element) => element.hasPointerCapture(1))).toBe(false)
     await expect(toggle).toHaveAttribute("aria-expanded", "false")
     await page.mouse.up()
-    await waitForDiscoverySheetGeometry(page)
-    const restored = await readDiscoverySheetGeometry(page)
-    expect(restored?.handle.y).toBeCloseTo(
-      initial.handle.y + (resizeSource === "viewport" ? 60 : 0),
-      0,
-    )
-    if (resizeSource === "content") {
-      expect(await page.evaluate(() => window.innerHeight)).toBe(640)
-      expect(restored?.panel.height).toBeCloseTo(initial.panel.height - 40, 0)
+    const restored = await settledSheet(page)
+    if (resizeSource === "viewport")
+      expect(restored.handleTop).toBeCloseTo(initial.handleTop + 60, 0)
+    else {
+      expect(restored.handleTop).toBeCloseTo(initial.handleTop, 0)
+      expect(restored.height).toBeCloseTo(initial.height - 40, 0)
     }
 
-    await startDrag(360)
+    const dragAgain = await pressToggle(page)
+    await dragAgain(360)
     await page.mouse.up()
-    await expect(page.getByRole("button", { name: "검색 결과 접기", exact: true })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    )
+    await expectExpanded(page)
   })
 }
 
-test("Given the initial size notification arrives after pointerdown, When dimensions are unchanged, Then the drag continues", async ({
+test("a late first size notification without a size change does not end the drag", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((panel) => {
     const NativeResizeObserver = window.ResizeObserver
-    let initialNotification: (() => void) | undefined
     let held = false
     window.ResizeObserver = class extends NativeResizeObserver {
       constructor(callback: ResizeObserverCallback) {
         super((entries, observer) => {
-          if (
-            !held &&
-            entries.some(({ target }) => target.matches("section[aria-label='건강식 검색 결과']"))
-          ) {
-            held = true
-            initialNotification = () => callback(entries, observer)
-            return
-          }
-          callback(entries, observer)
+          if (held || !entries.some(({ target }) => target.matches(panel)))
+            return callback(entries, observer)
+          held = true
+          document.documentElement.dataset["resizeHeld"] = "true"
+          window.addEventListener("test:release-resize", () => callback(entries, observer), {
+            once: true,
+          })
         })
       }
     }
-    Object.assign(window, {
-      __releaseInitialSheetResize: () => {
-        if (initialNotification === undefined) return false
-        const notify = initialNotification
-        initialNotification = undefined
-        notify()
-        return true
-      },
-    })
-  })
-  await page.setViewportSize({ width: 390, height: 640 })
-  await page.goto("/")
-  await waitForDiscoverySheetReady(page)
-  const toggle = page.getByRole("button", { name: "검색 결과 펼치기", exact: true })
-  const before = await readDiscoverySheetGeometry(page)
-  const box = await toggle.boundingBox()
-  if (box === null) throw new Error("initial notification toggle geometry missing")
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  expect(
-    await page.evaluate(() =>
-      (
-        window as unknown as { __releaseInitialSheetResize: () => boolean }
-      ).__releaseInitialSheetResize(),
-    ),
-  ).toBe(true)
-  const after = await readDiscoverySheetGeometry(page)
-  expect(after?.panel).toEqual(before?.panel)
-  expect(after?.content).toEqual(before?.content)
-  expect(after?.body).toEqual(before?.body)
-  await page.mouse.move(x, y - 9)
-  await page.mouse.move(x, y - 360, { steps: 4 })
-  await expect.poll(async () => (await readDiscoverySheetGeometry(page))?.dragging).toBe("true")
-  expect(await toggle.evaluate((element) => element.hasPointerCapture(1))).toBe(true)
+  }, PANEL)
+  const before = await openSheet(page)
+  const dragBy = await pressToggle(page)
+  await expect(page.locator("html")).toHaveAttribute("data-resize-held", "true")
+  await page.evaluate(() => window.dispatchEvent(new Event("test:release-resize")))
+  expect(await readSheet(page)).toEqual(before)
+  await dragBy(360)
+  expect(await expandResults(page).evaluate((element) => element.hasPointerCapture(1))).toBe(true)
   await page.mouse.up()
-  await expect(page.getByRole("button", { name: "검색 결과 접기", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  )
+  await expectExpanded(page)
 })

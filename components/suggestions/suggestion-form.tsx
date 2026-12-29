@@ -1,12 +1,14 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { type SubmitEvent, useRef, useState } from "react"
 import { z } from "zod"
-import { requestJson } from "../../lib/http/request"
 import { type Suggestion, SuggestionSchema } from "../../lib/suggestions/contracts"
-import { MapPinIcon } from "../ui/health-map-icons"
+import { Icon } from "../ui/health-map-icons"
 import { ActionButton, StatusAlert } from "../ui/health-map-primitives"
 import styles from "./suggestion-form.module.css"
+
+const REQUEST_TIMEOUT_MILLISECONDS = 5_000
+const SuggestionReplySchema = z.strictObject({ state: z.enum(["queued", "duplicate"]) })
 
 type Properties = {
   readonly placeUrl: string
@@ -23,60 +25,55 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
   const requestId = useRef<string | null>(null)
   const previousPayload = useRef("")
   const linkedPlace = kind === "menu_correction" && context !== undefined
+
+  const submit = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault()
+    if (busy || !accepting) return
+    const data = new FormData(event.currentTarget)
+    const fields = {
+      kind: data.get("kind"),
+      placeUrl: data.get("placeUrl"),
+      text: data.get("text"),
+      evidenceUrl: data.get("evidenceUrl"),
+    }
+    const payload = JSON.stringify(fields)
+    // Resending unchanged input keeps its request id, so the server can spot the duplicate.
+    if (payload !== previousPayload.current) requestId.current = crypto.randomUUID()
+    previousPayload.current = payload
+    const parsed = SuggestionSchema.safeParse({ requestId: requestId.current, ...fields })
+    if (!parsed.success) {
+      setFailed(true)
+      setMessage("https://로 시작하는 링크와 10자 이상의 내용을 확인해 주세요.")
+      return
+    }
+    setBusy(true)
+    setMessage("")
+    try {
+      const response = await fetch("/api/suggestions", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(parsed.data),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
+      })
+      if (!response.ok) throw new Error(`Suggestion request failed: ${response.status}`)
+      const { state } = SuggestionReplySchema.parse(await response.json())
+      setFailed(false)
+      setMessage(
+        state === "duplicate"
+          ? "이미 접수된 제안이에요. 검토를 기다려 주세요."
+          : "제안을 접수했어요. 내용을 확인한 뒤 반영 여부를 결정해요.",
+      )
+    } catch {
+      setFailed(true)
+      setMessage("입력 내용은 그대로 있어요. 잠시 후 다시 보내주세요.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <form
-      className={styles["form"]}
-      onSubmit={async (event) => {
-        event.preventDefault()
-        if (busy || !accepting) return
-        const data = new FormData(event.currentTarget)
-        const payload = JSON.stringify([
-          data.get("kind"),
-          data.get("placeUrl"),
-          data.get("text"),
-          data.get("evidenceUrl"),
-        ])
-        if (payload !== previousPayload.current) requestId.current = crypto.randomUUID()
-        previousPayload.current = payload
-        const parsed = SuggestionSchema.safeParse({
-          requestId: requestId.current,
-          kind: data.get("kind"),
-          placeUrl: data.get("placeUrl"),
-          text: data.get("text"),
-          evidenceUrl: data.get("evidenceUrl"),
-        })
-        if (!parsed.success) {
-          setFailed(true)
-          setMessage("https://로 시작하는 링크와 10자 이상의 내용을 확인해 주세요.")
-          return
-        }
-        setBusy(true)
-        setMessage("")
-        try {
-          const response = await requestJson(
-            "/api/suggestions",
-            z.object({ state: z.enum(["queued", "duplicate"]) }).strict(),
-            {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(parsed.data),
-            },
-          )
-          setFailed(false)
-          setMessage(
-            response.state === "duplicate"
-              ? "이미 접수된 제안이에요. 검토를 기다려 주세요."
-              : "제안을 접수했어요. 내용을 확인한 뒤 반영 여부를 결정해요.",
-          )
-        } catch (error) {
-          if (!(error instanceof Error)) throw error
-          setFailed(true)
-          setMessage("입력 내용은 그대로 있어요. 잠시 후 다시 보내주세요.")
-        } finally {
-          setBusy(false)
-        }
-      }}
-    >
+    <form className={styles["form"]} onSubmit={submit}>
       <fieldset className={styles["kindGroup"]}>
         <legend>무엇을 알려주실래요?</legend>
         <div className={styles["kindChoices"]}>
@@ -104,7 +101,7 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
       </fieldset>
       {linkedPlace ? (
         <div className={styles["placeContext"]}>
-          <MapPinIcon />
+          <Icon name="map-pin" />
           <div>
             <span className={styles["help"]}>알려주실 장소</span>
             <strong>{context.name}</strong>

@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react"
 import { getProductAnalyticsConsent, setProductAnalyticsOptOut } from "../../lib/analytics/browser"
 
-export function useAnalyticsConsent(onOptIn?: () => void) {
+export function useAnalyticsConsent(onOptIn: () => void) {
   const [consent, setConsent] = useState<ReturnType<typeof getProductAnalyticsConsent>>(null)
   const [ready, setReady] = useState(false)
-  const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
 
   useEffect(() => {
@@ -14,27 +13,22 @@ export function useAnalyticsConsent(onOptIn?: () => void) {
     setReady(true)
   }, [])
 
-  const save = async (optedOut: boolean): Promise<boolean> => {
-    setPending(true)
-    setError(false)
+  const save = (optedOut: boolean): boolean => {
+    let completed = true
     try {
-      await setProductAnalyticsOptOut(optedOut)
-      const saved = getProductAnalyticsConsent()
-      setConsent(saved)
-      const succeeded = saved === (optedOut ? "denied" : "granted")
-      setError(!succeeded)
-      if (succeeded && saved === "granted") onOptIn?.()
-      return succeeded
+      setProductAnalyticsOptOut(optedOut)
     } catch {
-      setConsent(getProductAnalyticsConsent())
-      setError(true)
-      return false
-    } finally {
-      setPending(false)
+      // Analytics could not start, although the choice itself may have been stored.
+      completed = false
     }
+    // Blocked storage keeps the previous choice, so read it back before reporting success.
+    const saved = getProductAnalyticsConsent()
+    const succeeded = completed && saved === (optedOut ? "denied" : "granted")
+    setConsent(saved)
+    setError(!succeeded)
+    if (saved === "granted" && succeeded) onOptIn()
+    return succeeded
   }
 
-  return { consent, ready, pending, error, save }
+  return { consent, ready, error, save }
 }
-
-export type AnalyticsConsentPreference = ReturnType<typeof useAnalyticsConsent>

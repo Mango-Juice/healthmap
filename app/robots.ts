@@ -1,11 +1,9 @@
 import type { MetadataRoute } from "next"
 
-import { getIndexableSiteUrl } from "../lib/search-indexing.ts"
-import { getRuntimeSiteEnvironment } from "../lib/share-links.ts"
+import { getIndexableSiteUrl } from "../lib/site-url"
 
-// biome-ignore lint/style/noDefaultExport: Next.js metadata convention requires a default export.
 export default function robots(): MetadataRoute.Robots {
-  const host = getIndexableSiteUrl(getRuntimeSiteEnvironment())
+  const host = getIndexableSiteUrl()
   return host === null
     ? { rules: { userAgent: "*", disallow: "/" } }
     : {

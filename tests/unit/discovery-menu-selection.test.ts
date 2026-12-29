@@ -9,7 +9,6 @@ import {
   discoveryTagsForMenu,
   markerCategoryForMenus,
   markerIconForMenus,
-  markerZIndex,
   presentDiscoveryMenuName,
 } from "../../lib/discovery/menu-selection"
 
@@ -90,8 +89,6 @@ describe("current menu presentation", () => {
   it("keeps only current SDK marker assets and selected emphasis", () => {
     expect(markerIconForMenus([], true)).toBe("/markers/food-map-neutral-selected.svg")
     expect(markerIconForMenus([], false, "all", "subway")).toBe("/markers/food-map-salad_poke.svg")
-    expect(markerZIndex(true)).toBe(1000)
-    expect(markerZIndex(false)).toBeUndefined()
 
     for (const [filename, color] of [
       ["food-map-whole_grain-selected.svg", "#a8542f"],

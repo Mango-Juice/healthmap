@@ -63,7 +63,7 @@ describe("moderated suggestions", () => {
 })
 
 it("checks browser origin against Host despite Next internal localhost rewrite", async () => {
-  const { hasSameSuggestionOrigin } = await import("../../lib/suggestions/origin")
+  const { hasSameSuggestionOrigin } = await import("../../lib/suggestions/server")
   expect(
     hasSameSuggestionOrigin(
       new Request("http://localhost:3429/api/suggestions", {
@@ -93,50 +93,81 @@ it("rejects oversized bodies and invalid JSON before storage", async () => {
   expect((await POST(request(JSON.stringify({ ...input, text: "short" })))).status).toBe(400)
 })
 
-it("uses service persistence on configured Preview and Production without a scope", async () => {
-  const http = await import("../../lib/http/request")
+it.each([
+  ["preview", "LOCAL_TEST_ONLY_JWT", "Bearer LOCAL_TEST_ONLY_JWT"],
+  // The API gateway rejects a secret key that is also sent as a JWT.
+  ["production", "sb_secret_LOCAL_TEST_ONLY", null],
+])("persists through the service on %s with key %s", async (environment, key, authorization) => {
   const { submitSuggestion } = await import("../../lib/suggestions/server")
-  const rpc = vi.spyOn(http, "requestJson").mockResolvedValue("queued")
+  const gateway = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json("queued"))
   vi.stubEnv("VERCEL", "1")
-  vi.stubEnv("VERCEL_ENV", "preview")
+  vi.stubEnv("VERCEL_ENV", environment)
   vi.stubEnv("NODE_ENV", "production")
   vi.stubEnv("HEALTHMAP_SUGGESTION_HASH_SECRET", "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS")
-  vi.stubEnv("HEALTHMAP_SUGGESTION_SERVICE_KEY", "LOCAL_TEST_ONLY_NO_NETWORK")
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com")
-  try {
-    const request = new Request("https://example.com/api/suggestions")
-    expect(await submitSuggestion(request, SuggestionSchema.parse(input))).toBe("queued")
-    expect(rpc).toHaveBeenCalledOnce()
-    vi.stubEnv("VERCEL_ENV", "production")
-    expect(await submitSuggestion(request, SuggestionSchema.parse(input))).toBe("queued")
-    expect(rpc).toHaveBeenCalledTimes(2)
-  } finally {
-    rpc.mockRestore()
-    vi.unstubAllEnvs()
-  }
-})
-
-it("uses the secret API key without a JWT header for public submissions", async () => {
-  const { submitSuggestion } = await import("../../lib/suggestions/server")
-  const gateway = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementation(async (_url, options) =>
-      new Headers(options?.headers).has("authorization")
-        ? new Response("Invalid JWT", { status: 401 })
-        : Response.json("queued"),
-    )
-  vi.stubEnv("VERCEL", "1")
-  vi.stubEnv("VERCEL_ENV", "production")
-  vi.stubEnv("NODE_ENV", "production")
-  vi.stubEnv("HEALTHMAP_SUGGESTION_HASH_SECRET", "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS")
-  vi.stubEnv("HEALTHMAP_SUGGESTION_SERVICE_KEY", "sb_secret_LOCAL_TEST_ONLY")
+  vi.stubEnv("HEALTHMAP_SUGGESTION_SERVICE_KEY", key)
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com")
   try {
     const request = new Request("https://example.com/api/suggestions")
     expect(await submitSuggestion(request, SuggestionSchema.parse(input))).toBe("queued")
     expect(gateway).toHaveBeenCalledOnce()
     const headers = new Headers(gateway.mock.calls[0]?.[1]?.headers)
-    expect(headers.get("apikey")).toBe("sb_secret_LOCAL_TEST_ONLY")
+    expect(headers.get("apikey")).toBe(key)
+    expect(headers.get("authorization")).toBe(authorization)
+  } finally {
+    gateway.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})
+
+it("opens the form only when submissions can also be stored", async () => {
+  const { acceptsSuggestions, submitSuggestion } = await import("../../lib/suggestions/server")
+  const settings = {
+    HEALTHMAP_SUGGESTION_HASH_SECRET: "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS",
+    HEALTHMAP_SUGGESTION_SERVICE_KEY: "LOCAL_TEST_ONLY_JWT",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.com",
+  }
+  const request = new Request("https://example.com/api/suggestions")
+  vi.stubEnv("NODE_ENV", "production")
+  try {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value)
+    expect(acceptsSuggestions()).toBe(true)
+    for (const [name, broken] of [
+      ["HEALTHMAP_SUGGESTION_HASH_SECRET", "too short"],
+      ["HEALTHMAP_SUGGESTION_SERVICE_KEY", ""],
+      ["NEXT_PUBLIC_SUPABASE_URL", "http://example.com"],
+    ] as const) {
+      vi.stubEnv(name, broken)
+      expect(acceptsSuggestions()).toBe(false)
+      expect(await submitSuggestion(request, SuggestionSchema.parse(input))).toBeNull()
+      vi.stubEnv(name, settings[name])
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it.each([
+  ["queued", 200],
+  ["duplicate", 200],
+  ["limited", 429],
+  ["conflict", 409],
+])("answers a %s submission with %i", async (state, status) => {
+  const { POST } = await import("../../app/api/suggestions/route")
+  const gateway = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(state))
+  vi.stubEnv("NODE_ENV", "production")
+  vi.stubEnv("HEALTHMAP_SUGGESTION_HASH_SECRET", "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS")
+  vi.stubEnv("HEALTHMAP_SUGGESTION_SERVICE_KEY", "LOCAL_TEST_ONLY_JWT")
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com")
+  try {
+    const response = await POST(
+      new Request("https://healthmap.test/api/suggestions", {
+        method: "POST",
+        headers: { origin: "https://healthmap.test", "content-type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    )
+    expect(response.status).toBe(status)
+    expect(await response.json()).toEqual({ state })
   } finally {
     gateway.mockRestore()
     vi.unstubAllEnvs()

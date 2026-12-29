@@ -49,13 +49,14 @@ fi
 container_id="$(docker run --detach --name "$container_name" --tmpfs /var/lib/postgresql/data \
   --env POSTGRES_HOST_AUTH_METHOD=trust "$image")"
 
+# The image first runs a temporary server on the socket only, so wait for TCP.
 for _attempt in {1..30}; do
-  if docker exec "$container_id" pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+  if docker exec "$container_id" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-if ! docker exec "$container_id" pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+if ! docker exec "$container_id" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then
   printf 'Disposable PostgreSQL did not become ready within 30 seconds\n' >&2
   exit 1
 fi

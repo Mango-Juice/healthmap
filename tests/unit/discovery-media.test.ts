@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { DiscoveryMediaSchema } from "../../lib/discovery/facts"
-import { selectDiscoveryMedia } from "../../lib/discovery/projection"
+import { DiscoveryMediaSchema } from "../../lib/discovery/dto"
+import { selectDiscoveryMedia } from "../../lib/discovery/media"
 import { MenuIdSchema } from "../../lib/domain/contracts"
 
 const matchingMenuId = MenuIdSchema.parse("11111111-1111-5111-8111-111111111111")

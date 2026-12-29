@@ -7,7 +7,6 @@
 
 ## 문서
 
-- [문서 안내](docs/README.md)
 - [구조](docs/architecture.md)
 - [개발](docs/development.md)
 - [보안과 공개 경계](docs/security.md)
@@ -22,5 +21,3 @@
 이 저장소는 소스 열람과 평가를 위한 프로젝트 자료입니다. 사용·복제·배포 권한은 부여하지 않으며,
 자세한 조건은 [LICENSE](LICENSE), 의존성 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를
 참조하세요.
-
-현재 공개 문서는 성능, 가용성, 데이터 최신성, 외부 자료 권리의 최종 검증을 주장하지 않습니다.

@@ -1,0 +1,28 @@
+@keyframes discovery-spin {
+  to {
+    transform: rotate(var(--hm-spinner-turn));
+  }
+}
+
+.loadingStatus {
+  align-items: center;
+  color: var(--hm-ink-muted);
+  display: inline-flex;
+  gap: var(--hm-space-2);
+}
+
+.loadingSpinner {
+  animation: discovery-spin var(--hm-motion-spinner) linear infinite;
+  block-size: var(--hm-icon-sm);
+  border: 2px solid var(--hm-green-300);
+  border-block-start-color: var(--hm-green-800);
+  border-radius: var(--hm-radius-control);
+  flex: 0 0 auto;
+  inline-size: var(--hm-icon-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingSpinner {
+    animation: none;
+  }
+}

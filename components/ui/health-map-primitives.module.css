@@ -1,12 +1,8 @@
 .actionButton {
   appearance: none;
-  border: 0;
   cursor: pointer;
   font: inherit;
   touch-action: manipulation;
-}
-
-.actionButton {
   align-items: center;
   border: var(--hm-border-width) solid transparent;
   border-radius: var(--hm-radius-control);
@@ -32,7 +28,7 @@
 }
 
 .actionButton:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-blue);
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-focus-ring);
 }
 
@@ -68,20 +64,8 @@
   color: var(--hm-green-950);
 }
 
-.quiet {
-  background: var(--hm-surface);
-  border-color: var(--hm-border);
-  color: var(--hm-ink);
-}
-
-.secondary:hover:not(:disabled),
-.quiet:hover:not(:disabled) {
+.secondary:hover:not(:disabled) {
   background: var(--hm-green-100);
-}
-
-.danger {
-  background: var(--hm-error);
-  color: var(--hm-surface);
 }
 
 .spinner {
@@ -105,11 +89,5 @@
 
   .spinner {
     animation: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .actionButton:focus-visible {
-    outline-color: Highlight;
   }
 }

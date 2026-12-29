@@ -1,0 +1,38 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hm-space-1);
+}
+
+.tags > span {
+  align-items: center;
+  background: var(--hm-green-100);
+  border-radius: var(--hm-radius-control);
+  color: var(--hm-green-950);
+  display: inline-flex;
+  font-size: var(--hm-type-caption);
+  font-weight: var(--hm-weight-label);
+  gap: var(--hm-space-1);
+  line-height: var(--hm-leading-tight);
+  padding: var(--hm-space-1) var(--hm-space-2);
+}
+
+.tags > span[data-category="whole_grain"] {
+  background: var(--hm-grain-100);
+  color: var(--hm-grain-700);
+}
+
+.tags > span[data-category="salad_poke"] {
+  background: var(--hm-info-wash);
+  color: var(--hm-info);
+}
+
+.tags > span[data-category="grilled_steamed"] {
+  background: var(--hm-error-wash);
+  color: var(--hm-error);
+}
+
+.tags > span[data-category="rice"] {
+  background: var(--hm-surface-subtle);
+  color: var(--hm-ink-muted);
+}

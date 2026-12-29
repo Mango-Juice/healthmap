@@ -1,50 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { type GeoPoint, LOCATION_OPTIONS } from "../../lib/domain/geo"
-import type { DiscoveryLocationOutcome } from "./use-food-map-analytics"
+import { captureProductAnalytics } from "../../lib/analytics/browser"
+import type { GeoPoint } from "../../lib/domain/geo"
 
-type DiscoveryLocation =
-  | { readonly status: "requesting" | "unavailable"; readonly point: undefined }
-  | { readonly status: "available"; readonly point: GeoPoint }
+const LOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 5_000, maximumAge: 300_000 }
 
-type DiscoveryLocationOptions = {
-  readonly onOutcome?: ((outcome: DiscoveryLocationOutcome) => void) | undefined
-}
-
-export function useFoodMapLocation({ onOutcome }: DiscoveryLocationOptions = {}) {
+export function useFoodMapLocation() {
   const started = useRef(false)
-  const generation = useRef(0)
-  const [location, setLocation] = useState<DiscoveryLocation>({
-    status: "requesting",
-    point: undefined,
-  })
+  const latestAttempt = useRef(0)
+  const [status, setStatus] = useState<"requesting" | "available" | "unavailable">("requesting")
+  const [point, setPoint] = useState<GeoPoint>()
+
   const request = useCallback(() => {
-    const attempt = ++generation.current
-    setLocation({ status: "requesting", point: undefined })
-    const unavailable = (outcome: Exclude<DiscoveryLocationOutcome, "resolved">) => {
-      if (attempt !== generation.current) return
-      onOutcome?.(outcome)
-      setLocation({ status: "unavailable", point: undefined })
+    const attempt = ++latestAttempt.current
+    setStatus("requesting")
+    setPoint(undefined)
+    const settle = (
+      outcome: "resolved" | "denied" | "timeout" | "unavailable" | "unsupported",
+      next?: GeoPoint,
+    ) => {
+      if (attempt !== latestAttempt.current) return
+      captureProductAnalytics({ event: "location_resolved", properties: { outcome } })
+      setStatus(next ? "available" : "unavailable")
+      setPoint(next)
     }
-    if (!navigator.geolocation) return unavailable("unsupported")
+    if (!navigator.geolocation) return settle("unsupported")
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (attempt !== generation.current) return
-        onOutcome?.("resolved")
-        setLocation({
-          status: "available",
-          point: { latitude: coords.latitude, longitude: coords.longitude },
-        })
-      },
-      (error) => {
-        unavailable(error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable")
-      },
+      ({ coords }) =>
+        settle("resolved", { latitude: coords.latitude, longitude: coords.longitude }),
+      ({ code }) => settle(code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable"),
       LOCATION_OPTIONS,
     )
-  }, [onOutcome])
+  }, [])
+
   useEffect(() => {
     if (started.current) return
     started.current = true
     request()
   }, [request])
-  return { ...location, request }
+
+  return { point, request, status }
 }
