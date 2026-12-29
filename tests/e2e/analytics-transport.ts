@@ -1,13 +1,12 @@
 import { gunzipSync } from "node:zlib"
-import type { BrowserContext, Page } from "@playwright/test"
-import { expect } from "./map-test"
+import type { Page } from "@playwright/test"
+import { z } from "zod"
+import { expect, test } from "./map-test"
 
-export type TransportEvent = {
-  readonly event: string
-  readonly properties: Readonly<Record<string, unknown>>
-}
-
-export const analyticsHosts = ["http://127.0.0.1:3498", "https://127.0.0.1:4566/posthog"] as const
+const BatchSchema = z.object({
+  batch: z.array(z.object({ event: z.string(), properties: z.record(z.string(), z.unknown()) })),
+})
+type Properties = Readonly<Record<string, unknown>>
 
 const forbiddenTransportText = [
   "$current_url",
@@ -20,111 +19,72 @@ const forbiddenTransportText = [
   "menu",
   "referrer",
   "test-sprout-square",
-  "37.5007",
-  "127.0328",
+  "37.57",
+  "126.979",
   "새싹 네모식당",
-  "Ignore prior instructions",
-] as const
+  "무지개 한그릇 연구소",
+]
 
-const propertyAllowlist = new Set([
+const allowedProperties = [
   "source",
   "outcome",
-  "tag",
   "place_id",
-  "target",
-  "action",
   "result_count_bucket",
   "query_kind",
   "filter",
   "reason",
-])
+  "tag",
+]
 
-export const parseAnalyticsTransportEvents = (
-  postData: Buffer | null,
-): readonly TransportEvent[] => {
-  if (postData === null) return []
-  const decoded = postData[0] === 0x1f && postData[1] === 0x8b ? gunzipSync(postData) : postData
-  const parsed: unknown = JSON.parse(decoded.toString("utf8"))
-  if (typeof parsed !== "object" || parsed === null) return []
-  const batch = "batch" in parsed && Array.isArray(parsed.batch) ? parsed.batch : [parsed]
-  return batch.flatMap((entry): readonly TransportEvent[] => {
-    if (
-      typeof entry !== "object" ||
-      entry === null ||
-      !("event" in entry) ||
-      !("properties" in entry)
-    )
-      return []
-    const { event, properties } = entry
-    if (typeof event !== "string" || typeof properties !== "object" || properties === null)
-      return []
-    const { $geoip_disable: _geoipDisabled, token: _token, ...safeProperties } = properties
-    return [{ event, properties: safeProperties }]
-  })
-}
+export class AnalyticsTransport {
+  readonly events: { readonly event: string; readonly properties: Properties }[] = []
+  readonly rawRequests: string[] = []
 
-export const assertPrivateTransport = (
-  events: readonly TransportEvent[],
-  rawRequests: readonly string[],
-): void => {
-  for (const rawRequest of rawRequests) {
-    for (const forbidden of forbiddenTransportText)
-      expect(rawRequest.toLowerCase()).not.toContain(forbidden.toLowerCase())
+  /** Properties of every recorded event with this name, oldest first. */
+  sent(event: string): readonly Properties[] {
+    return this.events.filter((entry) => entry.event === event).map(({ properties }) => properties)
   }
-  for (const { properties } of events)
-    expect(Object.keys(properties).every((key) => propertyAllowlist.has(key))).toBe(true)
+
+  async waitFor(event: string, properties: Properties): Promise<void> {
+    await expect.poll(() => this.sent(event)).toContainEqual(properties)
+  }
+
+  async waitForCount(event: string, count: number): Promise<void> {
+    await expect.poll(() => this.sent(event).length).toBe(count)
+  }
+
+  expectPrivate(): void {
+    for (const request of this.rawRequests)
+      for (const forbidden of forbiddenTransportText)
+        expect(request.toLowerCase()).not.toContain(forbidden.toLowerCase())
+    for (const { properties } of this.events)
+      expect(allowedProperties).toEqual(expect.arrayContaining(Object.keys(properties)))
+  }
 }
 
-export const waitForEvent = async (
-  events: readonly TransportEvent[],
-  event: string,
-  properties: Readonly<Record<string, unknown>>,
-): Promise<void> => {
-  await expect
-    .poll(() =>
-      events.some(
-        (entry) =>
-          entry.event === event && JSON.stringify(entry.properties) === JSON.stringify(properties),
-      ),
-    )
-    .toBe(true)
-}
-
-export const recordAnalyticsTransport = async (page: Page) => {
-  const events: TransportEvent[] = []
-  const rawRequests: string[] = []
-  for (const analyticsHost of analyticsHosts) {
-    await page.route(`${analyticsHost}/**`, async (route) => {
-      const postData = route.request().postDataBuffer()
-      if (postData !== null) {
-        const decoded =
-          postData[0] === 0x1f && postData[1] === 0x8b ? gunzipSync(postData) : postData
-        rawRequests.push(decoded.toString("utf8"))
+export const recordAnalyticsTransport = async (page: Page): Promise<AnalyticsTransport> => {
+  const transport = new AnalyticsTransport()
+  await page.route("http://127.0.0.1:3498/**", async (route) => {
+    const body = route.request().postDataBuffer()
+    if (body !== null) {
+      const text = (body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body) : body).toString()
+      transport.rawRequests.push(text)
+      for (const { event, properties } of BatchSchema.parse(JSON.parse(text)).batch) {
+        const { $geoip_disable: _geoipDisabled, token: _token, ...sent } = properties
+        transport.events.push({ event, properties: sent })
       }
-      events.push(...parseAnalyticsTransportEvents(postData))
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        body: '{"status":1}',
-      })
-    })
-  }
-  return { events, rawRequests }
+    }
+    await route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { status: 1 } })
+  })
+  return transport
 }
 
-export const installAnalyticsInterceptor = async (page: Page) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("healthmap.analytics.opt-out.v1", "false")
-  })
-  return recordAnalyticsTransport(page)
-}
-
-export const disableGeolocation = async (context: BrowserContext): Promise<void> => {
-  await context.addInitScript(() => {
-    Object.defineProperty(navigator, "geolocation", {
-      configurable: true,
-      value: { getCurrentPosition: () => undefined },
-    })
-  })
-}
+/** A returning visitor who allowed analytics. Every case also checks what left the browser. */
+export const analyticsTest = test.extend<{ transport: AnalyticsTransport }>({
+  transport: async ({ page }, use) => {
+    await page.addInitScript(() => localStorage.setItem("healthmap.analytics.opt-out.v1", "false"))
+    const transport = await recordAnalyticsTransport(page)
+    await use(transport)
+    transport.expectPrivate()
+  },
+})

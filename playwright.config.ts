@@ -1,7 +1,3 @@
-import { randomUUID } from "node:crypto"
-import { rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { defineConfig, devices } from "@playwright/test"
 
 const port = process.env["PLAYWRIGHT_PORT"] ?? "3417"
@@ -9,42 +5,29 @@ const hostedBaseUrl = process.env["E2E_BASE_URL"]?.trim()
 const baseURL = hostedBaseUrl || `http://127.0.0.1:${port}`
 const isContinuousIntegration = Boolean(process.env["CI"])
 const catalogPort = String(Number.parseInt(port, 10) + 10_000)
-const localTlsRoot = join(tmpdir(), `healthmap-local-tls-${process.pid}-${randomUUID()}`)
-if (!hostedBaseUrl)
-  process.once("exit", () => rmSync(localTlsRoot, { force: true, recursive: true }))
 const localWebServers = hostedBaseUrl
   ? undefined
   : [
       {
-        command:
-          "exec node --experimental-strip-types tests/fixtures/local-playwright-discovery-rpc.mjs",
-        env: {
-          ...process.env,
-          LOCAL_DISCOVERY_PORT: catalogPort,
-          LOCAL_TLS_ROOT: localTlsRoot,
-        },
-        ignoreHTTPSErrors: true,
+        command: "exec node tests/fixtures/discovery-rpc-server.mjs",
+        env: { LOCAL_DISCOVERY_PORT: catalogPort },
         reuseExistingServer: false,
         timeout: 30_000,
-        url: `https://127.0.0.1:${catalogPort}/health`,
+        url: `http://127.0.0.1:${catalogPort}/health`,
       },
       {
-        command: "exec node --experimental-strip-types tests/fixtures/local-tls-next.mts",
+        command: `exec node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port ${port}`,
         env: {
-          ...process.env,
-          LOCAL_TLS_ROOT: localTlsRoot,
-          NEXT_PUBLIC_NAVER_MAP_CLIENT_ID:
-            process.env["NEXT_PUBLIC_NAVER_MAP_CLIENT_ID"] ?? "test-client",
-          NEXT_PUBLIC_POSTHOG_HOST:
-            process.env["NEXT_PUBLIC_POSTHOG_HOST"] ?? "http://127.0.0.1:3498",
-          NEXT_PUBLIC_POSTHOG_KEY: process.env["NEXT_PUBLIC_POSTHOG_KEY"] ?? "playwright-test-key",
+          HEALTHMAP_ALLOW_LOCAL_DISCOVERY: "1",
+          NEXT_PUBLIC_NAVER_MAP_CLIENT_ID: "test-client",
           NEXT_PUBLIC_PLAYWRIGHT_TEST: "1",
+          NEXT_PUBLIC_POSTHOG_HOST: "http://127.0.0.1:3498",
+          NEXT_PUBLIC_POSTHOG_KEY: "playwright-test-key",
           NEXT_PUBLIC_SITE_URL: baseURL,
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "playwright-test-key",
-          NEXT_PUBLIC_SUPABASE_URL: `https://127.0.0.1:${catalogPort}`,
+          NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${catalogPort}`,
           NEXT_PUBLIC_TEST_ALLOW_HTTP_LOOPBACK: "1",
           PLAYWRIGHT_DIST_DIR: `.next-playwright-${port}`,
-          PLAYWRIGHT_PORT: port,
         },
         reuseExistingServer: false,
         timeout: 120_000,
@@ -62,6 +45,7 @@ export default defineConfig({
   use: {
     baseURL,
     ignoreHTTPSErrors: process.env["E2E_ALLOW_INSECURE_TLS"] === "1",
+    screenshot: "only-on-failure",
     trace: "on-first-retry",
   },
   projects: [

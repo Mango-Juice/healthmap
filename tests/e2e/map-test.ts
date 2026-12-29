@@ -29,6 +29,12 @@ const NAVER_MAP_TEST_SDK = `(() => {
       this.center = new LatLng((sw.latitude + ne.latitude) / 2, (sw.longitude + ne.longitude) / 2)
       this.listeners.idle?.()
     }
+    fitBounds(points, options) {
+      const latitudes = points.map((point) => point.latitude); const longitudes = points.map((point) => point.longitude)
+      this.zoom = Math.min(this.zoom, options.maxZoom)
+      this.element.dataset.fitBounds = JSON.stringify({ count: points.length, options })
+      this.setTestBounds(new LatLng(Math.min(...latitudes), Math.min(...longitudes)), new LatLng(Math.max(...latitudes), Math.max(...longitudes)))
+    }
     destroy() {}
   }
   class Marker {
@@ -62,50 +68,48 @@ const NAVER_MAP_TEST_SDK = `(() => {
   window.naver = { maps: { LatLng, Map, Marker, Event } }
 })()`
 
-export const installMapSdkTestRoutes = async (context: BrowserContext): Promise<void> => {
-  await context.route("https://oapi.map.naver.com/**", async (route) => {
-    await route.fulfill({
-      contentType: "text/javascript",
-      body: `${NAVER_MAP_TEST_SDK};window.naver.maps.Map.prototype.fitBounds=function(points,options){const latitudes=points.map((point)=>point.latitude);const longitudes=points.map((point)=>point.longitude);this.bounds={sw:new window.naver.maps.LatLng(Math.min(...latitudes),Math.min(...longitudes)),ne:new window.naver.maps.LatLng(Math.max(...latitudes),Math.max(...longitudes))};this.center=new window.naver.maps.LatLng((this.bounds.sw.latitude+this.bounds.ne.latitude)/2,(this.bounds.sw.longitude+this.bounds.ne.longitude)/2);this.zoom=Math.min(this.zoom,options.maxZoom);this.element.dataset.fitBounds=JSON.stringify({count:points.length,options});this.listeners.idle?.()}`,
+const installMapSdk = (context: BrowserContext) =>
+  context.route("https://oapi.map.naver.com/**", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: NAVER_MAP_TEST_SDK }),
+  )
+
+type VisitorLocation = { readonly latitude: number; readonly longitude: number } | "denied"
+
+const installLocation = (page: Page, location: VisitorLocation) =>
+  page.addInitScript((visitor) => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          success: (position: { coords: object }) => void,
+          failure: (error: { code: number }) => void,
+        ) => {
+          const { dataset } = document.documentElement
+          dataset["locationCalls"] = String(Number(dataset["locationCalls"] ?? 0) + 1)
+          if (visitor === "denied") failure({ code: 1 })
+          else success({ coords: visitor })
+        },
+      },
     })
-  })
-}
+  }, location)
 
-export const installMapTestRoutes = async (context: BrowserContext): Promise<void> => {
-  await installMapSdkTestRoutes(context)
-}
-
-// First-visit consent has dedicated UI coverage. Other discovery cases start
-// with a returning browser that already declined analytics.
-export const firstVisitTest = base.extend({
-  page: async ({ context, page }, use) => {
-    await installMapTestRoutes(context)
+/** A first visit, so the analytics choice is still open. */
+export const firstVisitTest = base.extend<{ location: VisitorLocation }>({
+  location: [{ latitude: 37.57, longitude: 126.979 }, { option: true }],
+  page: async ({ context, location, page }, use) => {
+    await installMapSdk(context)
+    await installLocation(page, location)
     await use(page)
   },
 })
 
-const installDeclinedAnalytics = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
-    try {
-      const key = "healthmap.analytics.opt-out.v1"
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, "true")
-    } catch {
-      // Storage-failure cases exercise the app's own recovery behavior.
-    }
-  })
-}
-
+/** A returning visitor who already declined analytics. */
 export const test = firstVisitTest.extend({
   page: async ({ page }, use) => {
-    await installDeclinedAnalytics(page)
-    await use(page)
-  },
-})
-
-export const serverTest = base.extend({
-  page: async ({ context, page }, use) => {
-    await installMapSdkTestRoutes(context)
-    await installDeclinedAnalytics(page)
+    await page.addInitScript(() => {
+      const key = "healthmap.analytics.opt-out.v1"
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, "true")
+    })
     await use(page)
   },
 })

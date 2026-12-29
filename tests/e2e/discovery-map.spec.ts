@@ -1,0 +1,107 @@
+import { expect, test } from "./map-test"
+import { MOBILE, openMap, placeCards, search } from "./places-support"
+
+test.describe("a visitor in Busan", () => {
+  test.use({ location: { latitude: 35.18, longitude: 129.07 } })
+
+  test("initial location is requested once and scopes a place request", async ({ page }) => {
+    const aroundVisitor = page.waitForRequest((request) => {
+      const params = new URL(request.url()).searchParams
+      const within = (low: string, value: number, high: string) =>
+        Number(params.get(low)) < value && value < Number(params.get(high))
+      return (
+        params.get("mode") === "places" &&
+        within("south", 35.18, "north") &&
+        within("west", 129.07, "east")
+      )
+    })
+    await page.goto("/")
+    await aroundVisitor
+    await expect(page.locator("html")).toHaveAttribute("data-location-calls", "1")
+  })
+})
+
+test.describe("a visitor who denies location", () => {
+  test.use({ location: "denied" })
+
+  test("each failed location retry shows a bottom toast that expires", async ({ page }) => {
+    await page.setViewportSize(MOBILE)
+    await page.goto("/")
+    const locate = page.getByRole("button", { name: "내 위치", exact: true })
+    const notice = page.getByText("위치를 확인하지 못했어요.", { exact: true })
+    await expect(locate).toBeEnabled()
+    await expect(notice).toBeHidden()
+
+    for (const attempt of ["denied", "unsupported"]) {
+      if (attempt === "unsupported")
+        await page.evaluate(() =>
+          Object.defineProperty(navigator, "geolocation", { value: undefined }),
+        )
+      await locate.click()
+      await expect(notice).toBeVisible()
+      expect((await notice.boundingBox())?.y).toBeGreaterThan(MOBILE.height / 2)
+      await expect(notice).toBeHidden({ timeout: 4_000 })
+      await expect(locate).toBeEnabled()
+      await expect(page.getByTestId("food-map-stage")).toHaveAttribute(
+        "data-adapter-state",
+        "ready",
+      )
+    }
+
+    await search(page).fill("존재하지않는가게gps회귀검증")
+    await expect(page.getByTestId("food-map-empty-toast")).toBeVisible()
+    await expect(notice).toBeHidden()
+  })
+})
+
+test("map provider failure leaves the result list usable", async ({ page }) => {
+  await page.route("https://oapi.map.naver.com/**", (route) =>
+    route.fulfill({ status: 503, contentType: "text/plain", body: "unavailable" }),
+  )
+  await openMap(page)
+  await expect(page.getByText("지도를 불러오지 못했어요.")).toBeVisible()
+  await placeCards(page).first().click()
+  await expect(page.getByRole("region", { name: "조건에 맞는 메뉴", exact: true })).toBeVisible()
+})
+
+test("NAVER authorization failure shows an error and removes the unusable map", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes("isArray"))
+      errors.push(message.text())
+  })
+  // After an authorization failure the real SDK throws when its listeners are removed.
+  await page.route("https://oapi.map.naver.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `(() => {
+        let invalidated = false
+        const Event = {
+          addListener: () => ({}),
+          removeListener() {
+            if (invalidated) throw new TypeError("Cannot read properties of null (reading 'isArray')")
+          },
+        }
+        class Map {
+          constructor(element) { element.innerHTML = "<canvas width='20' height='20'></canvas>" }
+          setCenter() {}
+          setZoom() {}
+          destroy() {}
+        }
+        window.naver = { maps: { LatLng: class {}, Event, Map } }
+        setTimeout(() => { invalidated = true; window.navermap_authFailure?.() }, 0)
+      })()`,
+    }),
+  )
+  await page.goto("/")
+
+  const alert = page.locator('[role="alert"][data-tone="error"]')
+  await expect(alert).toContainText("지도를 불러오지 못했어요.")
+  await expect(page.getByTestId("food-map-naver-map").locator(":scope > *")).toHaveCount(0)
+  await page.getByRole("button", { name: "다시 시도" }).click()
+  await expect(alert).toContainText("지도를 불러오지 못했어요.")
+  expect(errors).toEqual([])
+})
