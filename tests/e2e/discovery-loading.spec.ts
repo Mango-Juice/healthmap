@@ -120,7 +120,8 @@ test("a single database timeout still ends in results without an error screen", 
     }).observe(document.body, { childList: true, subtree: true })
   })
 
-  await search(page).fill("세 가지 균형 접시")
+  // A new query each time, because a retry shares the servers and their caches with the first try.
+  await search(page).fill(`세 가지 균형 접시 cold-${crypto.randomUUID()}`)
 
   await expect(resultCount(page)).toHaveText("1곳 중 1곳")
   expect(statuses).toEqual([503, 200])

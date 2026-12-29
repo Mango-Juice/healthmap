@@ -99,8 +99,17 @@ const menus = [
   placeId: places[place].id,
 }))
 
-// The first read of this query exceeds the statement timeout, as a cold production read can.
-const coldQueries = new Set(["세 가지 균형 접시"])
+// The first read of each query with a "cold-…" word exceeds the statement timeout, as a cold
+// production read can. The word matches every place.
+const COLD_WORD = /^cold-/u
+const warmedQueries = new Set()
+
+const isColdRead = ({ mode, query }) => {
+  if (mode !== "places" || !query.split(" ").some((word) => COLD_WORD.test(word))) return false
+  if (warmedQueries.has(query)) return false
+  warmedQueries.add(query)
+  return true
+}
 
 const filters = {
   all: () => true,
@@ -112,7 +121,11 @@ const filters = {
 }
 
 const findPlaces = ({ east, filter, ingredient, north, query, region, south, west }) => {
-  const words = query.trim().toLowerCase().split(/\s+/u).filter(Boolean)
+  const words = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter((word) => word && !COLD_WORD.test(word))
   return places.flatMap((place) => {
     if (region !== undefined && region !== place.region) return []
     if (south !== undefined && (place.latitude < south || place.latitude > north)) return []
@@ -185,7 +198,7 @@ createServer(async (request, response) => {
     case "/rest/v1/rpc/get_discovery_state":
       return respond(200, state)
     case "/rest/v1/rpc/query_discovery":
-      if (input.mode === "places" && coldQueries.delete(input.query))
+      if (isColdRead(input))
         return respond(500, {
           code: "57014",
           message: "canceling statement due to statement timeout",
