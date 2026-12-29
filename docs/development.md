@@ -39,8 +39,8 @@ pnpm build
 `deploy:validate`는 지도 클라이언트 ID나 사이트 주소가 없거나 공개 주소의 형식이 틀리면 빌드를 멈춥니다.
 
 필요한 변수 이름은 `.env.example`에 있습니다. 제안 접수에는 비밀값 `HEALTHMAP_SUGGESTION_HASH_SECRET`(32자 이상)과
-`HEALTHMAP_SUGGESTION_SERVICE_KEY`가 더 필요합니다. 둘 중 하나라도 없으면 지도는 그대로 동작하고
-`/suggest`는 접수 준비 중으로 표시됩니다.
+`HEALTHMAP_SUGGESTION_SERVICE_KEY`가 더 필요합니다. `NEXT_PUBLIC_SUPABASE_URL`도
+`https:` 주소여야 합니다. 하나라도 맞지 않으면 지도는 그대로 동작하고 `/suggest`는 접수 준비 중으로 표시됩니다.
 
 배포한 뒤에는 홈, 숨긴 경로의 404, 장소 API 응답을 다음 명령으로 확인합니다. 홈의 canonical과 `index, follow`,
 `robots.txt`, `sitemap.xml`은 따로 봅니다.
