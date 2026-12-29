@@ -1,6 +1,6 @@
 "use client"
 
-import { type MouseEvent, useId, useRef } from "react"
+import { type MouseEvent, type RefObject, useId, useRef } from "react"
 import { createPortal } from "react-dom"
 import { Icon } from "../ui/health-map-icons"
 import styles from "./analytics-settings.module.css"
@@ -14,7 +14,6 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
   const returnFocusRef = useRef<HTMLButtonElement>(null)
   const bannerRef = useRef<HTMLElement>(null)
   const headingId = useId()
-  const bannerHeadingId = useId()
   const preferenceHeadingId = useId()
   const preference = useAnalyticsConsent(onOptIn)
   const optedIn = preference.consent === "granted"
@@ -54,36 +53,12 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
         ? createPortal(
             <>
               {preference.consent === null ? (
-                <section
-                  aria-labelledby={bannerHeadingId}
-                  className={styles["banner"]}
-                  ref={bannerRef}
-                >
-                  <h2 id={bannerHeadingId}>익명 이용 통계</h2>
-                  <p>
-                    지도 개선을 위한 이용 통계를 허용할까요? 검색어와 정확한 위치는 보내지 않아요.
-                  </p>
-                  {preference.error ? (
-                    <p role="alert">
-                      선택을 저장하지 못했어요. 브라우저의 저장 허용 설정을 확인해 주세요.
-                    </p>
-                  ) : null}
-                  <div className={styles["bannerActions"]}>
-                    <button className={styles["details"]} onClick={openSettings} type="button">
-                      자세히
-                    </button>
-                    <button className={styles["choice"]} onClick={() => choose(true)} type="button">
-                      거부
-                    </button>
-                    <button
-                      className={`${styles["choice"]} ${styles["allow"]}`}
-                      onClick={() => choose(false)}
-                      type="button"
-                    >
-                      허용
-                    </button>
-                  </div>
-                </section>
+                <ConsentBanner
+                  bannerRef={bannerRef}
+                  failed={preference.error}
+                  onChoose={choose}
+                  onDetails={openSettings}
+                />
               ) : null}
               <dialog
                 aria-labelledby={headingId}
@@ -152,5 +127,40 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
           )
         : null}
     </>
+  )
+}
+
+type ConsentBannerProperties = {
+  readonly bannerRef: RefObject<HTMLElement | null>
+  readonly failed: boolean
+  readonly onChoose: (optedOut: boolean) => void
+  readonly onDetails: (event: MouseEvent<HTMLButtonElement>) => void
+}
+
+function ConsentBanner({ bannerRef, failed, onChoose, onDetails }: ConsentBannerProperties) {
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className={styles["banner"]} ref={bannerRef}>
+      <h2 id={headingId}>익명 이용 통계</h2>
+      <p>지도 개선을 위한 이용 통계를 허용할까요? 검색어와 정확한 위치는 보내지 않아요.</p>
+      {failed ? (
+        <p role="alert">선택을 저장하지 못했어요. 브라우저의 저장 허용 설정을 확인해 주세요.</p>
+      ) : null}
+      <div className={styles["bannerActions"]}>
+        <button className={styles["details"]} onClick={onDetails} type="button">
+          자세히
+        </button>
+        <button className={styles["choice"]} onClick={() => onChoose(true)} type="button">
+          거부
+        </button>
+        <button
+          className={`${styles["choice"]} ${styles["allow"]}`}
+          onClick={() => onChoose(false)}
+          type="button"
+        >
+          허용
+        </button>
+      </div>
+    </section>
   )
 }

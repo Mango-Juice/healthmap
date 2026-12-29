@@ -7,6 +7,7 @@ import { captureProductAnalytics } from "../../lib/analytics/browser"
 import {
   type DiscoveryDetailResponse,
   DiscoveryDetailResponseSchema,
+  type DiscoveryPlaceDto,
   type DiscoveryPlaceResultDto,
 } from "../../lib/discovery/dto"
 import { presentDiscoveryMenuName } from "../../lib/discovery/menu-selection"
@@ -31,7 +32,6 @@ type Properties = {
 
 export function FoodMapDetail({ expanded, onClose, result, titleRef }: Properties) {
   const { place } = result
-  const [failedImageUrl, setFailedImageUrl] = useState<string>()
   const [detail, setDetail] = useState<DiscoveryDetailResponse | "loading" | "failed">("loading")
   const [detailAttempt, setDetailAttempt] = useState(0)
   const detailRequestUrl = `/api/places/${encodeURIComponent(place.id)}?attempt=${detailAttempt}`
@@ -46,8 +46,6 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
   const otherMenus = menus.filter((menu) => !result.matchingMenuIds.includes(menu.id))
   const firstMenu = matchingMenus[0]
   const image = selectDiscoveryMedia(place.media, result.matchingMenuIds)
-  const imageIsVisible = image !== undefined && image.url !== failedImageUrl
-  const placeUrl = place.officialStoreUrl ?? buildDiscoveryPlaceInfoUrl(place)
   const storeOnly = place.listingKind === "store_only"
 
   return (
@@ -79,42 +77,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
               {matchingMenus.length > 1 ? <span> 외 {matchingMenus.length - 1}가지</span> : null}
             </p>
           ) : null}
-          <div className={styles["visitActions"]}>
-            <a
-              aria-describedby="food-map-place-link-note"
-              className={`${styles["visitAction"]} ${compact["compactAction"]}`}
-              href={placeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Icon name="arrow-up-right" />
-              <span>장소 정보 보기</span>
-            </a>
-            <a
-              aria-label={`${place.name} 길찾기`}
-              className={`${styles["visitAction"]} ${compact["compactAction"]}`}
-              data-primary="true"
-              href={buildDirectionsUrl(place)}
-              onClick={() =>
-                captureProductAnalytics({
-                  event: "directions_opened",
-                  properties: { place_id: place.id, source: "naver_route" },
-                })
-              }
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <Icon name="navigation" />
-              <span>길찾기</span>
-            </a>
-          </div>
-          <p className={hidden["visuallyHidden"]} id="food-map-place-link-note">
-            {place.officialStoreUrl
-              ? "서브웨이 공식 매장 페이지를 새 창에서 엽니다."
-              : place.naverPlaceUrl
-                ? "네이버 지도의 장소 페이지를 새 창에서 엽니다."
-                : "네이버 지도에서 지역과 장소 이름으로 검색한 결과를 새 창에서 엽니다."}
-          </p>
+          <VisitActions place={place} />
           {storeOnly ? null : (
             <p className={styles["tagMeaning"]}>
               태그는 음식과 메뉴에서 확인된 특징이며, 건강 효과를 보장하지 않아요.
@@ -137,23 +100,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
             </div>
           ) : null}
           <div className={styles["detailMore"]}>
-            {imageIsVisible ? (
-              <figure className={styles["placePhoto"]}>
-                <div className={styles["officialImage"]}>
-                  <Image
-                    alt={image.alt}
-                    height={400}
-                    loading="lazy"
-                    onError={() => setFailedImageUrl(image.url)}
-                    referrerPolicy="no-referrer"
-                    sizes="(max-width: 899px) 100vw, 352px"
-                    src={image.url}
-                    width={800}
-                  />
-                </div>
-                <figcaption>{image.attribution}</figcaption>
-              </figure>
-            ) : null}
+            {image ? <PlacePhoto image={image} /> : null}
             {storeOnly ? null : (
               <>
                 <FoodMapMenuList menus={matchingMenus} title="조건에 맞는 메뉴" />
@@ -181,5 +128,74 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
         </div>
       </div>
     </section>
+  )
+}
+
+function VisitActions({ place }: { readonly place: DiscoveryPlaceDto }) {
+  return (
+    <>
+      <div className={styles["visitActions"]}>
+        <a
+          aria-describedby="food-map-place-link-note"
+          className={`${styles["visitAction"]} ${compact["compactAction"]}`}
+          href={place.officialStoreUrl ?? buildDiscoveryPlaceInfoUrl(place)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="arrow-up-right" />
+          <span>장소 정보 보기</span>
+        </a>
+        <a
+          aria-label={`${place.name} 길찾기`}
+          className={`${styles["visitAction"]} ${compact["compactAction"]}`}
+          data-primary="true"
+          href={buildDirectionsUrl(place)}
+          onClick={() =>
+            captureProductAnalytics({
+              event: "directions_opened",
+              properties: { place_id: place.id, source: "naver_route" },
+            })
+          }
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <Icon name="navigation" />
+          <span>길찾기</span>
+        </a>
+      </div>
+      <p className={hidden["visuallyHidden"]} id="food-map-place-link-note">
+        {place.officialStoreUrl
+          ? "서브웨이 공식 매장 페이지를 새 창에서 엽니다."
+          : place.naverPlaceUrl
+            ? "네이버 지도의 장소 페이지를 새 창에서 엽니다."
+            : "네이버 지도에서 지역과 장소 이름으로 검색한 결과를 새 창에서 엽니다."}
+      </p>
+    </>
+  )
+}
+
+type PlacePhotoProperties = {
+  readonly image: NonNullable<ReturnType<typeof selectDiscoveryMedia>>
+}
+
+function PlacePhoto({ image }: PlacePhotoProperties) {
+  const [failedUrl, setFailedUrl] = useState<string>()
+  if (image.url === failedUrl) return null
+  return (
+    <figure className={styles["placePhoto"]}>
+      <div className={styles["officialImage"]}>
+        <Image
+          alt={image.alt}
+          height={400}
+          loading="lazy"
+          onError={() => setFailedUrl(image.url)}
+          referrerPolicy="no-referrer"
+          sizes="(max-width: 899px) 100vw, 352px"
+          src={image.url}
+          width={800}
+        />
+      </div>
+      <figcaption>{image.attribution}</figcaption>
+    </figure>
   )
 }

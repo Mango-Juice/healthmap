@@ -1,13 +1,3 @@
-.menus h3 {
-  margin: 0;
-}
-
-.menus ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .menuFacts {
   color: var(--hm-ink);
   font-size: var(--hm-type-label);
@@ -22,6 +12,7 @@
 }
 
 .menus h3 {
+  margin: 0;
   font-size: var(--hm-type-subheading);
   line-height: var(--hm-leading-body);
 }
@@ -29,6 +20,9 @@
 .menus ul {
   display: grid;
   gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .menus ul > li {

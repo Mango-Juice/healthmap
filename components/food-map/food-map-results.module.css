@@ -3,9 +3,6 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-block-size: 0;
-}
-
-.results {
   background: var(--hm-surface-subtle);
 }
 
@@ -54,106 +51,11 @@
 .list {
   list-style: none;
   margin: 0;
-  padding: 0;
-}
-
-.list {
   background: var(--hm-surface-subtle);
   display: grid;
   align-content: start;
   gap: var(--hm-space-2);
   padding: var(--hm-space-3) var(--hm-space-3) var(--hm-space-6);
-}
-
-.list button {
-  background: var(--hm-surface);
-  border: var(--hm-border-width) solid var(--hm-border);
-  border-radius: var(--hm-radius-card);
-  color: var(--hm-ink);
-  cursor: pointer;
-  display: grid;
-  gap: var(--hm-space-2);
-  inline-size: 100%;
-  min-block-size: var(--hm-control-min);
-  padding: var(--hm-space-3);
-  text-align: start;
-  transition:
-    background-color var(--hm-motion-micro) var(--hm-ease-standard),
-    transform var(--hm-motion-press) var(--hm-ease-out);
-}
-
-.list button:hover {
-  background: var(--hm-green-100);
-}
-
-.list button:active {
-  transform: translateY(var(--hm-press-offset));
-}
-
-.cardHeading {
-  align-items: center;
-  display: flex;
-  gap: var(--hm-space-2);
-  justify-content: space-between;
-  min-inline-size: 0;
-}
-
-.cardHeading strong {
-  font-size: var(--hm-type-heading);
-  line-height: var(--hm-leading-body);
-  min-inline-size: 0;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.cardHeading svg {
-  block-size: var(--hm-icon-md);
-  color: var(--hm-border-strong);
-  flex: 0 0 auto;
-  inline-size: var(--hm-icon-md);
-}
-
-.menuPreview {
-  color: var(--hm-green-800);
-  font-size: var(--hm-type-label);
-  font-weight: var(--hm-weight-label);
-  line-height: var(--hm-leading-tight);
-  overflow-wrap: anywhere;
-}
-
-.menuPreview small {
-  color: var(--hm-ink-muted);
-  font-size: var(--hm-type-caption);
-  font-weight: normal;
-  white-space: nowrap;
-}
-
-.cardSummary,
-.cardNotices,
-.cardLocation {
-  display: grid;
-  gap: var(--hm-space-1);
-  min-inline-size: 0;
-}
-
-.cardNotices,
-.cardLocation {
-  color: var(--hm-ink-muted);
-  font-size: var(--hm-type-caption);
-  font-weight: normal;
-  line-height: var(--hm-leading-tight);
-  overflow-wrap: anywhere;
-}
-
-.cardAddress {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.distance {
-  color: var(--hm-info);
 }
 
 .empty {
@@ -170,11 +72,6 @@
   color: var(--hm-ink-muted);
 }
 
-.list button:focus-visible {
-  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
-  outline-offset: var(--hm-space-1);
-}
-
 .pagination {
   display: grid;
   gap: var(--hm-space-2);
@@ -184,27 +81,7 @@
   font-size: var(--hm-type-caption);
 }
 
-.thumbnail {
-  align-items: center;
-  display: flex;
-  gap: var(--hm-space-2);
-  color: var(--hm-ink-muted);
-  font-size: var(--hm-type-caption);
-}
-
-.thumbnail img {
-  inline-size: var(--hm-space-12);
-  block-size: var(--hm-space-12);
-  object-fit: cover;
-  border-radius: var(--hm-radius-card);
-}
-
 @media (max-width: 899px) {
-  .cardHeading strong {
-    font-size: var(--hm-type-subheading);
-    line-height: var(--hm-leading-body);
-  }
-
   .resultsHeader {
     display: none;
   }
@@ -219,15 +96,5 @@
 
   .results > .scrollBody {
     overflow: visible;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .list button {
-    transition-duration: var(--hm-motion-reduced);
-  }
-
-  .list button:active {
-    transform: none;
   }
 }

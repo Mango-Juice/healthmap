@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { SuggestionForm } from "../../components/suggestions/suggestion-form"
-import styles from "../../components/suggestions/suggestion-form.module.css"
 import { Icon } from "../../components/ui/health-map-icons"
 import type { DiscoveryPlaceDto } from "../../lib/discovery/dto"
 import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { DiscoveryReadError, getDiscoveryPlace } from "../../lib/discovery/server"
 import { PlaceIdSchema } from "../../lib/domain/contracts"
 import { SuggestionUrlSchema } from "../../lib/suggestions/contracts"
+import styles from "./suggest.module.css"
 
 export const metadata: Metadata = {
   title: "장소·메뉴 제안 | 건강식 지도",

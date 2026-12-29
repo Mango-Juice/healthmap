@@ -47,6 +47,42 @@ export const chooseFoodMapSheetExpanded = ({
   return offset < collapsedOffset / 2
 }
 
+const moveSheet = (stack: HTMLElement | null, offset: number): void =>
+  stack?.style.setProperty("--hm-food-map-sheet-offset", `${offset}px`)
+
+type SheetParts = {
+  readonly panel: Element
+  readonly bar: Element | null
+  readonly content: Element
+  readonly body: Element
+}
+
+const findSheetParts = (panel: Element | null): SheetParts | undefined => {
+  const content = panel?.lastElementChild
+  const body = content?.firstElementChild
+  if (!panel || !content || !body) return undefined
+  return { panel, bar: panel.firstElementChild, content, body }
+}
+
+const measureSheet = ({ panel, bar, content, body }: SheetParts, placeSelected: boolean) => {
+  const style = getComputedStyle(panel)
+  const panelBounds = panel.getBoundingClientRect()
+  const contentBounds = content.getBoundingClientRect()
+  const bodyBounds = body.getBoundingClientRect()
+  const barHeight = bar?.getBoundingClientRect().height ?? 0
+  const border =
+    Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth)
+  const collapsedHeight = placeSelected
+    ? barHeight + Math.min(content.clientHeight, bodyBounds.height) + border
+    : Number.parseFloat(style.getPropertyValue("--hm-food-map-sheet-peek"))
+  const collapsedOffset = Math.max(0, panelBounds.height - collapsedHeight)
+  const geometry = [panelBounds, contentBounds, bodyBounds]
+    .flatMap(({ width, height }) => [width, height])
+    .concat(collapsedOffset)
+    .join()
+  return { collapsedOffset, geometry }
+}
+
 export function useFoodMapSheetMotion({
   expanded,
   onExpandedChange,
@@ -61,33 +97,15 @@ export function useFoodMapSheetMotion({
 
   const measure = useCallback((): boolean => {
     const stack = stackRef.current
-    const panel = panelRef.current
-    const content = panel?.lastElementChild
-    const body = content?.firstElementChild
-    if (!stack || !panel || !content || !body) return false
+    const parts = findSheetParts(panelRef.current)
+    if (!stack || !parts) return false
 
-    const style = getComputedStyle(panel)
-    const panelBounds = panel.getBoundingClientRect()
-    const contentBounds = content.getBoundingClientRect()
-    const bodyBounds = body.getBoundingClientRect()
-    const height = panelBounds.height
-    const bar = panel.firstElementChild?.getBoundingClientRect().height ?? 0
-    const border =
-      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth)
-    const preview =
-      selectedId !== undefined
-        ? bar + Math.min(content.clientHeight, bodyBounds.height) + border
-        : Number.parseFloat(style.getPropertyValue("--hm-food-map-sheet-peek"))
-    const collapsedOffset = Math.max(0, height - preview)
-    const geometry = [panelBounds, contentBounds, bodyBounds]
-      .flatMap(({ width, height }) => [width, height])
-      .concat(collapsedOffset)
-      .join()
+    const { collapsedOffset, geometry } = measureSheet(parts, selectedId !== undefined)
     const changed = measuredGeometry.current !== undefined && measuredGeometry.current !== geometry
     measuredGeometry.current = geometry
     committedOffset.current = collapsedOffset
     if (activeDrag.current === undefined) {
-      stack.style.setProperty("--hm-food-map-sheet-offset", `${expanded ? 0 : collapsedOffset}px`)
+      moveSheet(stack, expanded ? 0 : collapsedOffset)
     }
     return changed
   }, [expanded, selectedId])
@@ -104,10 +122,8 @@ export function useFoodMapSheetMotion({
 
   useLayoutEffect(() => {
     restoreCommittedStop()
-    const panel = panelRef.current
-    const content = panel?.lastElementChild
-    const body = content?.firstElementChild
-    if (!panel || !content || !body) return
+    const parts = findSheetParts(panelRef.current)
+    if (!parts) return
 
     const observer = new ResizeObserver(() => {
       // The initial notification can arrive after pointerdown without a resize.
@@ -115,9 +131,7 @@ export function useFoodMapSheetMotion({
       const resized = measure()
       if (resized && activeDrag.current !== undefined) restoreCommittedStop()
     })
-    observer.observe(panel)
-    observer.observe(content)
-    observer.observe(body)
+    for (const part of [parts.panel, parts.content, parts.body]) observer.observe(part)
     return () => observer.disconnect()
   }, [measure, restoreCommittedStop])
 
@@ -166,7 +180,7 @@ export function useFoodMapSheetMotion({
     }
     event.preventDefault()
     const offset = clampSheetOffset(drag.startOffset + distanceY, committedOffset.current)
-    stackRef.current?.style.setProperty("--hm-food-map-sheet-offset", `${offset}px`)
+    moveSheet(stackRef.current, offset)
     drag.lastTime = event.timeStamp
     drag.lastY = event.clientY
   }
@@ -193,10 +207,7 @@ export function useFoodMapSheetMotion({
       velocity,
     })
     stackRef.current?.removeAttribute("data-dragging")
-    stackRef.current?.style.setProperty(
-      "--hm-food-map-sheet-offset",
-      `${nextExpanded ? 0 : committedOffset.current}px`,
-    )
+    moveSheet(stackRef.current, nextExpanded ? 0 : committedOffset.current)
     suppressPointerClick.current = true
     onExpandedChange(nextExpanded)
   }

@@ -1,19 +1,12 @@
 .detail {
   block-size: 100%;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-block-size: 0;
-}
-
-.detail {
   grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
 }
 
 .detailBody h2 {
   margin: 0;
-}
-
-.detailBody h2 {
   overflow-wrap: anywhere;
   font-size: var(--hm-type-heading);
   font-weight: var(--hm-weight-action);
@@ -133,9 +126,6 @@
   color: var(--hm-ink-muted);
   font-size: var(--hm-type-caption);
   font-weight: normal;
-}
-
-.mapProvider {
   margin: 0;
 }
 

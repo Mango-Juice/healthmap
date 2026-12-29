@@ -10,14 +10,14 @@
   font-size: var(--hm-type-subheading);
 }
 
-.areaRecovery p,
-.areaRecovery ul {
+.areaRecovery p {
   margin: 0;
 }
 
 .areaRecovery ul {
   display: grid;
   gap: var(--hm-space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }

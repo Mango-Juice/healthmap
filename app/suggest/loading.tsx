@@ -1,4 +1,4 @@
-import styles from "../../components/suggestions/suggestion-form.module.css"
+import styles from "./suggest.module.css"
 
 export default function SuggestLoading() {
   return (
