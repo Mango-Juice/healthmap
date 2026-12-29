@@ -9,15 +9,16 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 
 ## Layout and scroll
 
-- The shell is bounded by `100dvb`; do not use `100vh` or `h-screen`. Shell and scroll children use
-  `min-block-size: 0` and `min-inline-size: 0` so long Korean or URL text cannot force overflow.
+- The shell is bounded by `--hm-viewport-block` (`100dvb`); do not use `100vh` or `h-screen`. Shell and
+  scroll children use `min-block-size: 0` and `min-inline-size: 0` so long Korean or URL text cannot force overflow.
 - Below `900px` the map fills the shell under a result drawer with a `48px` peek and a `72%` expanded stop.
   Selecting a place shows a content-sized preview capped at `min(264px, 42dvb)`; full menus open only on request.
-- From `900px` a fixed `--hm-pane-wide` pane holds search, filters, and results. A selected place becomes a
-  card over the map and the list keeps its context.
+- From `900px` a fixed `--hm-pane-wide` pane beside the map holds the results. A selected place replaces the
+  list in that pane; closing it brings back the list at the same scroll position.
+- Below `768px` markers use the compact image and the masthead drops to a single tight row.
 - Only the active result or detail body scrolls. The page and map never scroll behind it.
-- Search and one horizontally scrollable category row stay above the map at every width. The row doubles as
-  the pin legend and has no card background.
+- Search and one horizontally scrollable category row stay above the map. The row doubles as the pin legend
+  and has no card background. At `240px` and below it becomes a select.
 - Viewport, filter, and map state stay mounted when detail opens or closes.
 
 ## Discovery
@@ -28,6 +29,7 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
   cannot replace the latest query.
 - A card reads place, distance, matching menu, then category tags. A category is an exploration aid, not a
   medical or availability claim.
+- Detail lists at most three menus at first, with a button for the rest.
 - Prices, sources, review status, evidence, and validity dates never reach consumers.
 - Official media appears only when verified. Missing or failed media removes its region; never use a fake or
   stock photo.
@@ -45,7 +47,8 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 - Markers are 40×48 on desktop. On mobile a 36×43 image sits in a 44×48 target. Selection inverts the glyph on
   a ceramic disk and raises the z-index.
 - Never substitute a synthetic basemap. Before tiles are ready the map shows a loading status; a missing key,
-  authorization failure, or timeout shows the error alert and hides map-only controls and markers.
+  authorization failure, or timeout shows the error alert and no markers. `내 위치` stays, because it also
+  moves the list search.
 
 ## Drawer and focus
 
@@ -75,6 +78,7 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 ## Accessibility
 
 - Meet WCAG 2.2 AA contrast. Pointer targets are at least 44×44 CSS px.
+- Body text is at least 16px. Labels and captions use the `14px` and `13px` tokens.
 - Every control has a visible `:focus-visible` outline, and forced-colors mode keeps a system color.
 - Every action works by keyboard in visual order, with no hover-only or drag-only path. The result list is
   the alternative to markers, and its count is announced.
