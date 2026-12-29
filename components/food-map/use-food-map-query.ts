@@ -18,6 +18,9 @@ type Query = {
   readonly filter: DiscoveryFilter
 }
 
+/** One shared array, so an empty list does not look like a new result on every render. */
+const NO_RESULTS: DiscoveryPlacesResponse["results"] = []
+
 const resultCountBucket = (count: number) =>
   count === 0 ? "0" : count <= 5 ? "1_5" : count <= 20 ? "6_20" : "21_plus"
 
@@ -31,18 +34,21 @@ export function useFoodMapQuery({ bounds, region, query, filter }: Query) {
   const [cursor, setCursor] = useState<{ readonly key: string; readonly value: string }>()
   const search = useRef({ query: "", captured: false })
 
-  const conditions = new URLSearchParams({ filter, ingredient: "all" })
-  if (query.trim()) conditions.set("query", query)
-  const regionsUrl = `/api/places?mode=regions&${conditions}`
+  const nationwide = new URLSearchParams({ filter, ingredient: "all" })
+  if (query.trim()) nationwide.set("query", query)
+  const regionsUrl = `/api/places?mode=regions&${nationwide}`
+  // A new object on each retry is what sends the same request again.
   const regionsRequest = useMemo(() => ({ url: regionsUrl, retry }), [regionsUrl, retry])
-  if (region) conditions.set("region", region)
+
+  const nearby = new URLSearchParams(nationwide)
+  if (region) nearby.set("region", region)
   if (bounds) {
-    conditions.set("south", String(bounds.southWest.latitude))
-    conditions.set("west", String(bounds.southWest.longitude))
-    conditions.set("north", String(bounds.northEast.latitude))
-    conditions.set("east", String(bounds.northEast.longitude))
+    nearby.set("south", String(bounds.southWest.latitude))
+    nearby.set("west", String(bounds.southWest.longitude))
+    nearby.set("north", String(bounds.northEast.latitude))
+    nearby.set("east", String(bounds.northEast.longitude))
   }
-  const key = `mode=places&limit=50&${conditions}`
+  const key = `mode=places&limit=50&${nearby}`
   const [loadedKey, setLoadedKey] = useState(key)
   const requestId = `${key}\u0000${retry}`
   const requestCursor = cursor?.key === key ? cursor.value : undefined
@@ -109,7 +115,7 @@ export function useFoodMapQuery({ bounds, region, query, filter }: Query) {
   return {
     sortBasis: loaded?.sortBasis,
     sortOrigin: loaded?.sortOrigin,
-    results: loaded?.results ?? [],
+    results: loaded?.results ?? NO_RESULTS,
     total: loaded?.total ?? 0,
     loading: !failed && (loading || !current),
     failed,
