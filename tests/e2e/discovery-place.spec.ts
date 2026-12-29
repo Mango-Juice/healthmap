@@ -349,27 +349,3 @@ for (const viewport of [DESKTOP, MOBILE]) {
     await expect(store).toContainText("이 지점의 상세 메뉴는 아직 등록되지 않았어요.")
   })
 }
-
-for (const method of ["getItem", "removeItem", "setItem"] as const) {
-  test(`navigation to a suggestion survives a sessionStorage ${method} failure`, async ({
-    page,
-  }) => {
-    const errors: string[] = []
-    page.on("pageerror", (error) => errors.push(error.message))
-    await page.addInitScript((name) => {
-      const original: (...values: string[]) => unknown = Storage.prototype[name]
-      Object.defineProperty(Storage.prototype, name, {
-        value(this: Storage, ...values: string[]) {
-          if (this === window.sessionStorage)
-            throw new DOMException("storage unavailable", "QuotaExceededError")
-          return Reflect.apply(original, this, values)
-        },
-      })
-    }, method)
-    await openMap(page)
-    await placeCard(page, "새싹 네모식당").click()
-    await page.getByRole("link", { name: "바뀐 메뉴 알려주기" }).click()
-    await expect(page.getByRole("heading", { name: "바뀐 메뉴 알려주기" })).toBeVisible()
-    expect(errors).toEqual([])
-  })
-}

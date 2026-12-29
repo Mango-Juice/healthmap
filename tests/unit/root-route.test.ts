@@ -11,9 +11,7 @@ import nextConfig from "../../next.config"
 
 afterEach(() => vi.unstubAllEnvs())
 describe("one root map", () => {
-  it("renders the current map without Discovery flags or catalog credentials", () => {
-    vi.stubEnv("HEALTHMAP_PUBLIC_PILOT", "0")
-    vi.stubEnv("HEALTHMAP_PILOT_ENABLED", "0")
+  it("renders the current map without catalog credentials", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "")
     expect(renderToStaticMarkup(HomePage())).toContain('data-food-map="true"')
   })

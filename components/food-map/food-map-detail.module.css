@@ -263,10 +263,6 @@
     display: block;
   }
 
-  .detailBody {
-    padding-block-start: var(--hm-space-4);
-  }
-
   .detail[data-expanded="false"] .detailBody {
     gap: var(--hm-space-2);
     padding-block: var(--hm-space-3);

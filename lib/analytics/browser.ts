@@ -4,8 +4,8 @@ import PostHog from "posthog-js-lite"
 import { z } from "zod"
 import { type AnalyticsEvent, isAllowedAnalyticsEvent, pickAnalyticsProperties } from "./events"
 
-export const ANALYTICS_ANONYMOUS_ID_STORAGE_KEY = "healthmap.analytics.anonymous-id.v1"
-export const ANALYTICS_OPT_OUT_STORAGE_KEY = "healthmap.analytics.opt-out.v1"
+const ANALYTICS_ANONYMOUS_ID_STORAGE_KEY = "healthmap.analytics.anonymous-id.v1"
+const ANALYTICS_OPT_OUT_STORAGE_KEY = "healthmap.analytics.opt-out.v1"
 const MAX_QUEUED_EVENTS = 32
 
 type Endpoint = { readonly key: string; readonly url: string }

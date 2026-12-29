@@ -9,5 +9,3 @@ export const PlaceSlugSchema = z
 export const MenuIdSchema = z.uuid().brand("MenuId")
 
 export type PlaceId = z.infer<typeof PlaceIdSchema>
-export type PlaceSlug = z.infer<typeof PlaceSlugSchema>
-export type MenuId = z.infer<typeof MenuIdSchema>

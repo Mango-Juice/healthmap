@@ -155,7 +155,6 @@
 @media (max-width: 899px) {
   .form {
     padding: var(--hm-space-4);
-    gap: var(--hm-space-6);
   }
   .fieldFoot,
   .submitRow {

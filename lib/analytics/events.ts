@@ -1,16 +1,10 @@
 import { z } from "zod"
+import { DISCOVERY_FILTERS } from "../discovery/menu-selection"
 import { PlaceIdSchema } from "../domain/contracts"
 
 const resultCountBucket = z.enum(["0", "1_5", "6_20", "21_plus"])
 const queryKind = z.enum(["browse", "search"])
-const filter = z.enum([
-  "all",
-  "salad_poke",
-  "grilled_steamed",
-  "whole_grain",
-  "plant_based",
-  "rice",
-])
+const filter = z.enum(DISCOVERY_FILTERS.map(({ value }) => value))
 
 const EVENT_PROPERTIES = {
   map_viewed: z.object({ source: z.literal("direct") }),

@@ -3,7 +3,7 @@ import { fetchWithTransientRetry } from "./fetch-with-transient-retry"
 
 const REQUEST_TIMEOUT_MS = 10_000
 
-export type LoadFailure = "network" | "http" | "invalid_response"
+type LoadFailure = "network" | "http" | "invalid_response"
 
 /** Load one validated GET resource. The returned function cancels it without reporting. */
 export const loadResource = <Value>(

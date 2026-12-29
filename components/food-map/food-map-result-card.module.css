@@ -112,7 +112,6 @@
 @media (max-width: 899px) {
   .cardHeading strong {
     font-size: var(--hm-type-subheading);
-    line-height: var(--hm-leading-body);
   }
 }
 

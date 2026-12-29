@@ -46,9 +46,6 @@
   .toggle svg {
     transition: transform var(--hm-motion-standard) var(--hm-ease-out);
   }
-  .bar[data-selected="true"] .toggle {
-    justify-content: space-between;
-  }
   .hint {
     color: var(--hm-green-800);
     font-size: var(--hm-type-caption);

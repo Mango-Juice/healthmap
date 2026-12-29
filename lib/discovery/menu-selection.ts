@@ -10,13 +10,6 @@ export const DISCOVERY_FILTERS = [
 ] as const
 export type DiscoveryFilter = (typeof DISCOVERY_FILTERS)[number]["value"]
 export type DiscoveryTag = Exclude<DiscoveryFilter, "all">
-export const DISCOVERY_LABELS = {
-  salad_poke: "샐러드·포케",
-  rice: "밥·도시락",
-  plant_based: "채식 메뉴",
-  whole_grain: "잡곡·현미",
-  grilled_steamed: "구이·찜",
-} as const
 const DISCOVERY_MARKER_CATEGORY_PRIORITY: readonly DiscoveryTag[] = [
   "plant_based",
   "whole_grain",

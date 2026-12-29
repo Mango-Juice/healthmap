@@ -55,8 +55,8 @@ type ExpectedState = {
   readonly expectedEpoch: string
 }
 // The first query omits the expected state and learns it from the response.
-export type DiscoveryQueryRequest = DiscoveryQuery & Partial<ExpectedState>
-export type DiscoveryDetailRequest = ExpectedState & { readonly id: PlaceId }
+type DiscoveryQueryRequest = DiscoveryQuery & Partial<ExpectedState>
+type DiscoveryDetailRequest = ExpectedState & { readonly id: PlaceId }
 
 export interface DiscoveryRpcClient {
   getState(): Promise<unknown>

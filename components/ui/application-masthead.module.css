@@ -89,13 +89,6 @@
     transform: none;
   }
 
-  .copy {
-    align-items: baseline;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--hm-space-2);
-  }
-
   .copy h1 {
     font-size: var(--hm-type-body);
     line-height: var(--hm-leading-tight);
