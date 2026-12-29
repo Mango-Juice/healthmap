@@ -2,12 +2,7 @@ import { z } from "zod"
 import { parseDevelopmentPublicEnvironment } from "../../app/public-environment"
 import type { PlaceId } from "../domain/contracts"
 import { createCachedDiscoveryReader, getDiscoveryProviderIdentity } from "./cache"
-import {
-  DiscoveryReadError,
-  type DiscoveryReadErrorKind,
-  type DiscoveryReader,
-  type DiscoveryRpcClient,
-} from "./contracts"
+import { DiscoveryReadError, type DiscoveryReader, type DiscoveryRpcClient } from "./contracts"
 import { reportDiscoveryFailure } from "./diagnostics"
 import type { DiscoveryQuery } from "./query-contract"
 
@@ -33,26 +28,24 @@ const RpcErrorMessageSchema = z.strictObject({
   retry: z.boolean(),
 })
 
-const readFailureKind = async (response: Response): Promise<DiscoveryReadErrorKind> => {
+const readFailure = async (response: Response): Promise<DiscoveryReadError> => {
+  let upstreamCode: string | undefined
   try {
     const { code, message } = RpcErrorSchema.parse(await response.json())
+    upstreamCode = code
     const { error } = RpcErrorMessageSchema.parse(JSON.parse(message))
-    return RPC_ERROR_CODES[error] === code ? error : "transport"
+    if (RPC_ERROR_CODES[error] === code) return new DiscoveryReadError(error)
   } catch {
-    // An upstream gateway may return HTML instead of a JSON RPC error.
-    return "transport"
+    // Database errors carry a plain message, and a gateway may return HTML instead of JSON.
   }
+  return new DiscoveryReadError("transport", upstreamCode)
 }
 
 export const createSupabaseDiscoveryRpcClient = (
   endpoint: { readonly key: string; readonly url: string },
   fetchImplementation: typeof fetch = globalThis.fetch,
 ): DiscoveryRpcClient => {
-  const request = async (
-    path: keyof typeof OPERATIONS,
-    body: object,
-    retriesLeft = 1,
-  ): Promise<unknown> => {
+  const request = async (path: keyof typeof OPERATIONS, body: object): Promise<unknown> => {
     const startedAt = performance.now()
     const signal = AbortSignal.timeout(RPC_TIMEOUT_MILLISECONDS)
     let status: number | undefined
@@ -69,7 +62,7 @@ export const createSupabaseDiscoveryRpcClient = (
         signal,
       })
       status = response.status
-      if (!response.ok) throw new DiscoveryReadError(await readFailureKind(response))
+      if (!response.ok) throw await readFailure(response)
       return await response.json().catch(() => {
         throw new DiscoveryReadError("invalid_response")
       })
@@ -81,10 +74,6 @@ export const createSupabaseDiscoveryRpcClient = (
           ? error
           : new DiscoveryReadError(timedOut ? "timeout" : "transport")
       reportDiscoveryFailure(OPERATIONS[path], failure, startedAt, status)
-      // A cold read can exceed the database's 1.5 s statement timeout, which arrives as a 500.
-      // These calls only read, and the first one has warmed the data for the second.
-      const upstreamFailed = failure.kind === "transport" && status !== undefined && status >= 500
-      if (upstreamFailed && retriesLeft > 0) return request(path, body, retriesLeft - 1)
       throw failure
     }
   }

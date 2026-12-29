@@ -42,7 +42,10 @@ export type DiscoveryReadErrorKind =
 export class DiscoveryReadError extends Error {
   readonly name = "DiscoveryReadError"
 
-  constructor(readonly kind: DiscoveryReadErrorKind) {
+  constructor(
+    readonly kind: DiscoveryReadErrorKind,
+    readonly upstreamCode?: string,
+  ) {
     super(`Discovery read failed: ${kind}`)
   }
 }

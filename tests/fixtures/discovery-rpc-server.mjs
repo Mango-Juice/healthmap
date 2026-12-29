@@ -99,6 +99,9 @@ const menus = [
   placeId: places[place].id,
 }))
 
+// The first read of this query exceeds the statement timeout, as a cold production read can.
+const coldQueries = new Set(["세 가지 균형 접시"])
+
 const filters = {
   all: () => true,
   grilled_steamed: ({ cooking }) => cooking.length > 0,
@@ -182,6 +185,11 @@ createServer(async (request, response) => {
     case "/rest/v1/rpc/get_discovery_state":
       return respond(200, state)
     case "/rest/v1/rpc/query_discovery":
+      if (input.mode === "places" && coldQueries.delete(input.query))
+        return respond(500, {
+          code: "57014",
+          message: "canceling statement due to statement timeout",
+        })
       return respond(200, { ...state, data: queryDiscovery(input) })
     case "/rest/v1/rpc/get_discovery_place":
       return respond(200, { ...state, data: getPlace(input) })

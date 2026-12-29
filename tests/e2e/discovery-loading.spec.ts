@@ -103,6 +103,30 @@ analyticsTest(
   },
 )
 
+test("a single database timeout still ends in results without an error screen", async ({
+  page,
+}) => {
+  await openMap(page)
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    const url = new URL(response.url())
+    if (url.pathname === "/api/places" && url.searchParams.get("mode") !== "regions")
+      statuses.push(response.status())
+  })
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.body.textContent.includes("장소를 불러오지 못했어요."))
+        document.body.dataset["sawError"] = "true"
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+
+  await search(page).fill("세 가지 균형 접시")
+
+  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  expect(statuses).toEqual([503, 200])
+  await expect(page.locator("body")).not.toHaveAttribute("data-saw-error")
+})
+
 test("a first-entry network failure recovers without a manual retry", async ({ page }) => {
   let requests = 0
   await routeCatalog(page, "places", (route) => {
