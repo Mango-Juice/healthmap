@@ -6,8 +6,8 @@ import type { GeoPoint } from "../../lib/domain/geo"
 import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
 import { FoodMapCategoryTags, FoodMapStoreCategory } from "./food-map-category-tags"
-import styles from "./food-map-discovery.module.css"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
+import styles from "./food-map-results.module.css"
 import { FoodMapThumbnail } from "./food-map-thumbnail"
 
 const SORT_BASIS_LABELS = {

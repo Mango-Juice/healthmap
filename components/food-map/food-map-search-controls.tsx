@@ -1,5 +1,5 @@
 import { Icon } from "../ui/health-map-icons"
-import shared from "./food-map-discovery.module.css"
+import hidden from "../ui/visually-hidden.module.css"
 import styles from "./food-map-search-controls.module.css"
 
 type Properties = {
@@ -12,7 +12,7 @@ export function FoodMapSearchControls({ query, onQueryChange }: Properties) {
     <search aria-label="가게와 메뉴" className={styles["controls"]}>
       <label className={styles["search"]}>
         <Icon name="search" />
-        <span className={shared["visuallyHidden"]}>가게나 메뉴 검색</span>
+        <span className={hidden["visuallyHidden"]}>가게나 메뉴 검색</span>
         <span className={styles["inputFrame"]}>
           <input
             aria-label="가게나 메뉴 검색"

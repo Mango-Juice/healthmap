@@ -15,8 +15,10 @@ import { selectDiscoveryMedia } from "../../lib/discovery/projection"
 import { loadResource } from "../../lib/http/load-resource"
 import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
+import hidden from "../ui/visually-hidden.module.css"
 import { FoodMapStoreCategory } from "./food-map-category-tags"
-import styles from "./food-map-discovery.module.css"
+import compact from "./food-map-compact-action.module.css"
+import styles from "./food-map-detail.module.css"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
 import { FoodMapMenuList } from "./food-map-menu-list"
 
@@ -80,7 +82,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
           <div className={styles["visitActions"]}>
             <a
               aria-describedby="food-map-place-link-note"
-              className={`${styles["visitAction"]} ${styles["compactAction"]}`}
+              className={`${styles["visitAction"]} ${compact["compactAction"]}`}
               href={placeUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -90,7 +92,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
             </a>
             <a
               aria-label={`${place.name} 길찾기`}
-              className={`${styles["visitAction"]} ${styles["compactAction"]}`}
+              className={`${styles["visitAction"]} ${compact["compactAction"]}`}
               data-primary="true"
               href={buildDirectionsUrl(place)}
               onClick={() =>
@@ -106,7 +108,7 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
               <span>길찾기</span>
             </a>
           </div>
-          <p className={styles["visuallyHidden"]} id="food-map-place-link-note">
+          <p className={hidden["visuallyHidden"]} id="food-map-place-link-note">
             {place.officialStoreUrl
               ? "서브웨이 공식 매장 페이지를 새 창에서 엽니다."
               : place.naverPlaceUrl

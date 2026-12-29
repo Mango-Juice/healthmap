@@ -1,7 +1,8 @@
 import type { MapAdapterState } from "../../lib/map/adapter"
 import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
-import styles from "./food-map-discovery.module.css"
+import compact from "./food-map-compact-action.module.css"
+import styles from "./food-map-controls.module.css"
 
 type Properties = {
   readonly state: MapAdapterState
@@ -13,7 +14,7 @@ export function FoodMapControls(props: Properties) {
   return (
     <>
       <button
-        className={`${styles["locateControl"]} ${styles["compactAction"]}`}
+        className={`${styles["locateControl"]} ${compact["compactAction"]}`}
         aria-label={props.locating ? "내 위치 확인 중" : "내 위치"}
         aria-busy={props.locating}
         disabled={props.locating}

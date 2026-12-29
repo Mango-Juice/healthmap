@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { DISCOVERY_FILTERS, type DiscoveryFilter } from "../../lib/discovery/menu-selection"
-import styles from "./food-map-discovery.module.css"
+import hidden from "../ui/visually-hidden.module.css"
+import styles from "./food-map-filters.module.css"
 
 type Properties = {
   readonly onSelect: (value: DiscoveryFilter) => void
@@ -16,7 +17,7 @@ export function FoodMapFilters({ onSelect, selected }: Properties) {
   return (
     <nav aria-label="먹고 싶은 메뉴" className={styles["categoryBar"]}>
       <fieldset className={styles["categoryRail"]}>
-        <legend className={styles["visuallyHidden"]}>메뉴 유형</legend>
+        <legend className={hidden["visuallyHidden"]}>메뉴 유형</legend>
         {DISCOVERY_FILTERS.map((option) => (
           <button
             aria-label={`${option.label} 필터`}

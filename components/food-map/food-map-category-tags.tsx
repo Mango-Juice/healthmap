@@ -7,7 +7,7 @@ import {
   discoveryTagsForMenu,
   markerCategoryForMenus,
 } from "../../lib/discovery/menu-selection"
-import styles from "./food-map-discovery.module.css"
+import styles from "./food-map-category-tags.module.css"
 
 function FoodMapCategoryTag({ category }: { readonly category: DiscoveryTag }) {
   return (

@@ -1,4 +1,4 @@
-import styles from "./food-map-discovery.module.css"
+import styles from "./food-map-loading-status.module.css"
 
 type Properties = {
   readonly label: string

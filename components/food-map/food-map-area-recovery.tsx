@@ -1,7 +1,7 @@
 import type { RefObject } from "react"
 import type { DiscoveryRegionDto } from "../../lib/discovery/dto"
 import { ActionButton } from "../ui/health-map-primitives"
-import styles from "./food-map-discovery.module.css"
+import styles from "./food-map-area-recovery.module.css"
 
 type Properties = {
   readonly headingRef: RefObject<HTMLHeadingElement | null>
