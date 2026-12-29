@@ -1,6 +1,5 @@
 import styles from "../../components/suggestions/suggestion-form.module.css"
 
-// biome-ignore lint/style/noDefaultExport: Next.js loading entry point.
 export default function SuggestLoading() {
   return (
     <main className={styles["page"]}>

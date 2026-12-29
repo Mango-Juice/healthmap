@@ -14,7 +14,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-// biome-ignore lint/style/noDefaultExport: Next.js page entry point.
 export default async function SuggestPage({
   searchParams,
 }: {

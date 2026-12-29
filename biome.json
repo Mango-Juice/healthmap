@@ -53,16 +53,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "app/layout.tsx",
-        "app/page.tsx",
-        "app/privacy/page.tsx",
-        "next.config.ts",
-        "playwright.config.ts",
-        "postcss.config.mjs",
-        "vitest.config.ts",
-        "vitest.integration.config.ts"
-      ],
+      "includes": ["app/**", "*.config.*"],
       "linter": {
         "rules": {
           "style": {

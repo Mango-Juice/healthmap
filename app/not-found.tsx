@@ -3,7 +3,6 @@ import Link from "next/link"
 import { Icon } from "../components/ui/health-map-icons"
 import styles from "./not-found.module.css"
 
-// biome-ignore lint/style/noDefaultExport: Next.js not-found convention requires a default export.
 export default function NotFound() {
   return (
     <main className={styles["page"]}>
