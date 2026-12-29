@@ -38,17 +38,22 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     let readinessTimer: number | undefined
     const release = (nativeListenersAreValid = true): void => {
       window.clearTimeout(readinessTimer)
-      adapterRef.current?.destroy(nativeListenersAreValid)
+      const adapter = adapterRef.current
       adapterRef.current = undefined
+      adapter?.destroy(nativeListenersAreValid)
       container.replaceChildren()
       cancelNaverMapsLoad()
     }
     const fail = (nativeListenersAreValid = true): void => {
       active = false
-      release(nativeListenersAreValid)
-      // A failed SDK leaves unusable globals behind, so a retry must load it again.
-      delete window.naver
+      // First, because cleaning up after a failed SDK can throw.
       setState("error")
+      try {
+        release(nativeListenersAreValid)
+      } finally {
+        // A failed SDK leaves unusable globals behind, so a retry must load it again.
+        delete window.naver
+      }
     }
     // Stays subscribed after a failure: a cancelled script can still run, fail, and leave globals.
     const unsubscribe = subscribeToNaverMapsAuthFailure(() => fail(false))

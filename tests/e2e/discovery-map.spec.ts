@@ -189,6 +189,24 @@ test("a map that cannot be created shows the error at once and recovers on retry
   expect(errors).toEqual([])
 })
 
+test("a failed map that cannot be cleaned up still offers a retry that works", async ({ page }) => {
+  await serveSdkOnce(
+    page,
+    `window.naver = { maps: {
+      LatLng: class {},
+      Marker: class { setMap() {} setOptions() {} },
+      Event: { addListener: () => ({}), removeListener() {} },
+      Map: class { destroy() { throw new Error("map cleanup failed") } },
+    } }
+    setTimeout(() => window.navermap_authFailure?.(), 500)`,
+  )
+  await openMap(page)
+
+  await expect(page.getByText("지도를 불러오지 못했어요.")).toBeVisible()
+  await page.getByRole("button", { name: "다시 시도" }).click()
+  await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
+})
+
 test("tiles from a failed map change neither the error nor the next attempt", async ({ page }) => {
   // The test itself decides when each map reports its tiles.
   await page.route("https://oapi.map.naver.com/**", (route) =>
