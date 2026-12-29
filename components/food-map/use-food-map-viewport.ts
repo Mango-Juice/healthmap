@@ -4,8 +4,7 @@ import {
   DISCOVERY_START_VIEW,
   discoveryBoundsAround,
 } from "../../lib/discovery/viewport"
-import type { GeoPoint, MapView } from "../../lib/domain/geo"
-import type { ViewportBounds } from "../../lib/domain/viewport"
+import type { GeoPoint, MapView, ViewportBounds } from "../../lib/domain/geo"
 import type { MapViewportSnapshot } from "../../lib/map/adapter"
 
 export function useFoodMapViewport(point: GeoPoint | undefined) {

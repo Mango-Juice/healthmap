@@ -1,58 +1,60 @@
-import type { z } from "zod"
+import { z } from "zod"
 import { parseDevelopmentPublicEnvironment } from "../../app/public-environment"
-import type { PlaceIdSchema } from "../domain/contracts"
-import {
-  createCachedDiscoveryReader,
-  getDiscoveryProviderIdentity,
-  nextDiscoveryResultCache,
-  passthroughDiscoveryResultCache,
-} from "./cache"
+import type { PlaceId } from "../domain/contracts"
+import { createCachedDiscoveryReader, getDiscoveryProviderIdentity } from "./cache"
 import {
   DiscoveryReadError,
+  type DiscoveryReadErrorKind,
   type DiscoveryReader,
   type DiscoveryRpcClient,
-  DiscoveryRpcErrorResponseSchema,
 } from "./contracts"
 import { reportDiscoveryFailure } from "./diagnostics"
 import type { DiscoveryQuery } from "./query-contract"
-import { DATA_TIMEOUT_MILLISECONDS, STATE_TIMEOUT_MILLISECONDS } from "./timeouts"
 
-export { DiscoveryReadError, type DiscoveryReader, type DiscoveryRpcClient } from "./contracts"
+export { DiscoveryReadError } from "./contracts"
 
-type PublicEndpoint = Readonly<{ readonly key: string; readonly url: string }>
-type PublicEnvironment = Readonly<Record<string, string | undefined>>
-type RpcRequest = Readonly<{
-  readonly body: string
-  readonly path: "get_discovery_state" | "query_discovery" | "get_discovery_place"
-  readonly signal?: AbortSignal | undefined
-  readonly timeoutMilliseconds: number
-}>
+// Include initial connection setup and cold database reads.
+const RPC_TIMEOUT_MILLISECONDS = 3_000
 
-const readRpcError = (payload: unknown): DiscoveryReadError | null => {
-  const parsed = DiscoveryRpcErrorResponseSchema.safeParse(payload)
-  if (!parsed.success) return null
-  if (parsed.data.code === "PT400" && parsed.data.error === "invalid_request")
-    return new DiscoveryReadError("invalid_request")
-  if (parsed.data.code === "PT409" && parsed.data.error === "stale_state")
-    return new DiscoveryReadError("stale_state")
-  if (parsed.data.code === "PT409" && parsed.data.error === "stale_cursor")
-    return new DiscoveryReadError("stale_cursor")
-  return null
+const OPERATIONS = {
+  get_discovery_state: "state_rpc",
+  query_discovery: "query_rpc",
+  get_discovery_place: "detail_rpc",
+} as const
+
+const RPC_ERROR_CODES = {
+  invalid_request: "PT400",
+  stale_state: "PT409",
+  stale_cursor: "PT409",
+} as const
+const RpcErrorSchema = z.object({ code: z.string(), message: z.string() })
+const RpcErrorMessageSchema = z.strictObject({
+  error: z.enum(["invalid_request", "stale_state", "stale_cursor"]),
+  retry: z.boolean(),
+})
+
+const readFailureKind = async (response: Response): Promise<DiscoveryReadErrorKind> => {
+  try {
+    const { code, message } = RpcErrorSchema.parse(await response.json())
+    const { error } = RpcErrorMessageSchema.parse(JSON.parse(message))
+    return RPC_ERROR_CODES[error] === code ? error : "transport"
+  } catch {
+    // An upstream gateway may return HTML instead of a JSON RPC error.
+    return "transport"
+  }
 }
 
 export const createSupabaseDiscoveryRpcClient = (
-  endpoint: PublicEndpoint,
+  endpoint: { readonly key: string; readonly url: string },
   fetchImplementation: typeof fetch = globalThis.fetch,
 ): DiscoveryRpcClient => {
-  const request = async ({ body, path, signal, timeoutMilliseconds }: RpcRequest) => {
-    if (signal?.aborted) throw new DiscoveryReadError("cancelled")
+  const request = async (path: keyof typeof OPERATIONS, body: object): Promise<unknown> => {
     const startedAt = performance.now()
-    const timeoutSignal = AbortSignal.timeout(timeoutMilliseconds)
-    const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
+    const signal = AbortSignal.timeout(RPC_TIMEOUT_MILLISECONDS)
     let status: number | undefined
     try {
       const response = await fetchImplementation(new URL(`/rest/v1/rpc/${path}`, endpoint.url), {
-        body,
+        body: JSON.stringify(body),
         cache: "no-store",
         headers: {
           apikey: endpoint.key,
@@ -60,110 +62,52 @@ export const createSupabaseDiscoveryRpcClient = (
           "content-type": "application/json",
         },
         method: "POST",
-        signal: combinedSignal,
+        signal,
       })
       status = response.status
-      let payload: unknown
-      try {
-        payload = await response.json()
-      } catch {
-        // An upstream gateway may return HTML instead of a JSON RPC error.
-        throw new DiscoveryReadError(response.ok ? "invalid_response" : "transport")
-      }
-      if (!response.ok) throw readRpcError(payload) ?? new DiscoveryReadError("transport")
-      return payload
+      if (!response.ok) throw new DiscoveryReadError(await readFailureKind(response))
+      return await response.json().catch(() => {
+        throw new DiscoveryReadError("invalid_response")
+      })
     } catch (error) {
       const timedOut =
-        timeoutSignal.aborted ||
-        (signal?.aborted &&
-          signal.reason instanceof DOMException &&
-          signal.reason.name === "TimeoutError") ||
-        (error instanceof DOMException && error.name === "TimeoutError")
-      const failure = timedOut
-        ? new DiscoveryReadError("timeout")
-        : signal?.aborted
-          ? new DiscoveryReadError("cancelled")
-          : error instanceof DiscoveryReadError
-            ? error
-            : new DiscoveryReadError("transport")
-      const operation =
-        path === "get_discovery_state"
-          ? "state_rpc"
-          : path === "query_discovery"
-            ? "query_rpc"
-            : "detail_rpc"
-      reportDiscoveryFailure(operation, failure, startedAt, status)
+        signal.aborted || (error instanceof DOMException && error.name === "TimeoutError")
+      const failure =
+        error instanceof DiscoveryReadError && !timedOut
+          ? error
+          : new DiscoveryReadError(timedOut ? "timeout" : "transport")
+      reportDiscoveryFailure(OPERATIONS[path], failure, startedAt, status)
       throw failure
     }
   }
 
   return {
-    getState: (signal) =>
-      request({
-        body: "{}",
-        path: "get_discovery_state",
-        signal,
-        timeoutMilliseconds: STATE_TIMEOUT_MILLISECONDS,
-      }),
-    query: (input, signal) =>
-      request({
-        body: JSON.stringify({ p_request: input }),
-        path: "query_discovery",
-        signal,
-        timeoutMilliseconds: DATA_TIMEOUT_MILLISECONDS,
-      }),
-    getPlace: (input, signal) =>
-      request({
-        body: JSON.stringify({ p_request: input }),
-        path: "get_discovery_place",
-        signal,
-        timeoutMilliseconds: DATA_TIMEOUT_MILLISECONDS,
-      }),
+    getState: () => request("get_discovery_state", {}),
+    query: (input) => request("query_discovery", { p_request: input }),
+    getPlace: (input) => request("get_discovery_place", { p_request: input }),
   }
 }
 
-export const createDiscoveryReader = (client: DiscoveryRpcClient): DiscoveryReader =>
-  createCachedDiscoveryReader(client, "injected-reader", {
-    cache: passthroughDiscoveryResultCache,
-  })
+let configuredReader: DiscoveryReader | undefined
 
-export const createDiscoveryRuntimeReader = (
-  environment: PublicEnvironment,
-  fetchImplementation: typeof fetch = globalThis.fetch,
-): DiscoveryReader => {
-  const endpoint = parseDevelopmentPublicEnvironment(environment).catalog
-  if (endpoint === null) throw new DiscoveryReadError("configuration")
-  return createCachedDiscoveryReader(
-    createSupabaseDiscoveryRpcClient(endpoint, fetchImplementation),
-    getDiscoveryProviderIdentity(endpoint.url, endpoint.key),
-    { cache: nextDiscoveryResultCache },
-  )
-}
-
-let configuredReader:
-  | Readonly<{ readonly identity: string; readonly reader: DiscoveryReader }>
-  | undefined
-
-const runtimeReader = () => {
-  const environment = {
+const runtimeReader = (): DiscoveryReader => {
+  if (configuredReader !== undefined) return configuredReader
+  const endpoint = parseDevelopmentPublicEnvironment({
     HEALTHMAP_ALLOW_LOCAL_DISCOVERY: process.env["HEALTHMAP_ALLOW_LOCAL_DISCOVERY"],
     NODE_ENV: process.env["NODE_ENV"],
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"],
     NEXT_PUBLIC_SUPABASE_URL: process.env["NEXT_PUBLIC_SUPABASE_URL"],
-  }
-  const endpoint = parseDevelopmentPublicEnvironment(environment).catalog
+  }).catalog
   if (endpoint === null) throw new DiscoveryReadError("configuration")
-  const identity = getDiscoveryProviderIdentity(endpoint.url, endpoint.key)
-  if (configuredReader?.identity === identity) return configuredReader.reader
-  const reader = createCachedDiscoveryReader(createSupabaseDiscoveryRpcClient(endpoint), identity, {
-    cache: nextDiscoveryResultCache,
-  })
-  configuredReader = { identity, reader }
-  return reader
+  configuredReader = createCachedDiscoveryReader(
+    createSupabaseDiscoveryRpcClient(endpoint),
+    getDiscoveryProviderIdentity(endpoint.url, endpoint.key),
+  )
+  return configuredReader
 }
 
-export const queryDiscovery = (query: DiscoveryQuery, signal?: AbortSignal) =>
+export const queryDiscovery = async (query: DiscoveryQuery, signal?: AbortSignal) =>
   runtimeReader().query(query, signal)
 
-export const getDiscoveryPlace = (id: z.infer<typeof PlaceIdSchema>, signal?: AbortSignal) =>
+export const getDiscoveryPlace = async (id: PlaceId, signal?: AbortSignal) =>
   runtimeReader().getPlace(id, signal)

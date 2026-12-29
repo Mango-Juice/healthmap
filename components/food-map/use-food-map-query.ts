@@ -7,7 +7,7 @@ import {
 } from "../../lib/discovery/dto"
 import type { DiscoveryFilter, DiscoveryIngredientFilter } from "../../lib/discovery/menu-selection"
 import { normalizeDiscoveryQuery } from "../../lib/domain/discovery"
-import type { ViewportBounds } from "../../lib/domain/viewport"
+import type { ViewportBounds } from "../../lib/domain/geo"
 import { fetchWithTransientRetry } from "../../lib/http/fetch-with-transient-retry"
 
 const REQUEST_TIMEOUT_MS = 10_000

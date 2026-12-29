@@ -5,3 +5,4 @@ export const LOCATION_OPTIONS = {
   timeout: 5000,
   maximumAge: 300000,
 } as const
+export type ViewportBounds = { readonly southWest: GeoPoint; readonly northEast: GeoPoint }

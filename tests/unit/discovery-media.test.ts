@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DiscoveryMediaSchema } from "../../lib/discovery/facts"
+import { DiscoveryMediaSchema } from "../../lib/discovery/dto"
 import { selectDiscoveryMedia } from "../../lib/discovery/projection"
 import { MenuIdSchema } from "../../lib/domain/contracts"
 

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { DiscoveryPlaceDtoSchema } from "../../lib/discovery/dto"
-import { DiscoveryMediaSchema } from "../../lib/discovery/facts"
+import { DiscoveryMediaSchema, DiscoveryPlaceDtoSchema } from "../../lib/discovery/dto"
 import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { parseDiscoveryQuery } from "../../lib/discovery/query-contract"
-import { ExactSubwayStoreUrlSchema } from "../../lib/discovery/subway-url"
+import { SubwayStoreUrlSchema } from "../../lib/discovery/trusted-urls"
 
 const place = DiscoveryPlaceDtoSchema.parse({
   id: "11111111-1111-4111-8111-111111111111",
@@ -35,14 +34,14 @@ describe("Discovery link and coordinate trust boundaries", () => {
       "https://subway.co.kr/storeSearch",
       "https://subway.co.kr/storeDetail?franchiseNo=9000049",
     ])
-      expect(ExactSubwayStoreUrlSchema.safeParse(url).success).toBe(true)
+      expect(SubwayStoreUrlSchema.safeParse(url).success).toBe(true)
     for (const url of [
       "https://user:secret@www.subway.co.kr/storeDetail?franchiseNo=39",
       "https://subway.co.kr/storeDetail?franchiseNo=9000049#fragment",
       "https://subway.co.kr/storeDetail?franchiseNo=9000049&token=secret",
       "https://www.subway.co.kr/other?franchiseNo=39",
     ])
-      expect(ExactSubwayStoreUrlSchema.safeParse(url).success).toBe(false)
+      expect(SubwayStoreUrlSchema.safeParse(url).success).toBe(false)
   })
   it("requires a clean approved-source raster media URL and source attribution", () => {
     const media = {

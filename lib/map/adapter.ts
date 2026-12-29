@@ -1,5 +1,4 @@
-import type { GeoPoint, MapView } from "../domain/geo"
-import type { ViewportBounds } from "../domain/viewport"
+import type { GeoPoint, MapView, ViewportBounds } from "../domain/geo"
 import { createMarkerRegistry } from "./marker-registry"
 
 // allow: SIZE_OK — this module is the single typed NAVER SDK boundary for loading and lifecycle.
