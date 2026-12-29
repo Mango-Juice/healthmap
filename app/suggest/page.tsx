@@ -7,6 +7,7 @@ import { buildDiscoveryPlaceInfoUrl } from "../../lib/discovery/place-links"
 import { DiscoveryReadError, getDiscoveryPlace } from "../../lib/discovery/server"
 import { PlaceIdSchema } from "../../lib/domain/contracts"
 import { SuggestionUrlSchema } from "../../lib/suggestions/contracts"
+import { acceptsSuggestions } from "../../lib/suggestions/server"
 import styles from "./suggest.module.css"
 
 export const metadata: Metadata = {
@@ -36,12 +37,7 @@ export default async function SuggestPage({
     : legacyUrl.success
       ? legacyUrl.data
       : ""
-  const local = process.env["NODE_ENV"] === "development" && !process.env["VERCEL"]
-  const configured =
-    (process.env["HEALTHMAP_SUGGESTION_HASH_SECRET"]?.length ?? 0) >= 32 &&
-    Boolean(process.env["HEALTHMAP_SUGGESTION_SERVICE_KEY"]) &&
-    URL.parse(process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "")?.protocol === "https:"
-  const accepting = local || configured
+  const accepting = acceptsSuggestions()
   return (
     <main className={styles["page"]}>
       <div className={styles["container"]}>

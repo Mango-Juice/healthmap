@@ -18,33 +18,48 @@ export const hasSameSuggestionOrigin = (request: Request): boolean => {
   )
 }
 
-export const isLocalSuggestionDevelopment = (url: URL): boolean =>
-  process.env["NODE_ENV"] === "development" &&
-  !process.env["VERCEL"] &&
-  ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+const runsLocally = (): boolean =>
+  process.env["NODE_ENV"] === "development" && !process.env["VERCEL"]
 
-export const submitSuggestion = async (
-  request: Request,
-  submission: Suggestion,
-): Promise<SuggestionResult | null> => {
-  const local = isLocalSuggestionDevelopment(new URL(request.url))
+export const isLocalSuggestionDevelopment = (url: URL): boolean =>
+  runsLocally() && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+
+/** The stored-suggestion service, or null until this deployment has all of its settings. */
+const readSuggestionService = () => {
   const secret = process.env["HEALTHMAP_SUGGESTION_HASH_SECRET"]
+  const key = process.env["HEALTHMAP_SUGGESTION_SERVICE_KEY"]
+  const url = URL.parse(process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "")
+  if (!secret || secret.length < 32 || !key || url?.protocol !== "https:") return null
+  return { endpoint: new URL("/rest/v1/rpc/submit_pending_suggestion", url), key, secret }
+}
+
+export const acceptsSuggestions = (): boolean => runsLocally() || readSuggestionService() !== null
+
+const createActor = (request: Request, secret: string): string => {
   // Vercel overwrites this header. Other deployments share a conservative bucket.
   const identity =
     process.env["VERCEL"] === "1"
       ? (request.headers.get("x-vercel-forwarded-for") ?? "unknown")
       : "local-requestor"
-  const actor = createHmac("sha256", secret ?? "local-development-only")
+  return createHmac("sha256", secret)
     .update(`${new Date().toISOString().slice(0, 10)}:${identity}`)
     .digest("hex")
-  if (local)
-    return saveLocalSuggestion(join(process.cwd(), ".local", "suggestions"), submission, actor)
+}
 
-  const url = process.env["NEXT_PUBLIC_SUPABASE_URL"]
-  const key = process.env["HEALTHMAP_SUGGESTION_SERVICE_KEY"]
-  if (!secret || secret.length < 32 || !url || !key) return null
-  const endpoint = new URL("/rest/v1/rpc/submit_pending_suggestion", url)
-  if (endpoint.protocol !== "https:") return null
+export const submitSuggestion = async (
+  request: Request,
+  submission: Suggestion,
+): Promise<SuggestionResult | null> => {
+  if (isLocalSuggestionDevelopment(new URL(request.url)))
+    return saveLocalSuggestion(
+      join(process.cwd(), ".local", "suggestions"),
+      submission,
+      createActor(request, "local-development-only"),
+    )
+
+  const service = readSuggestionService()
+  if (service === null) return null
+  const { endpoint, key, secret } = service
   const response = await fetch(endpoint, {
     method: "POST",
     cache: "no-store",
@@ -56,7 +71,7 @@ export const submitSuggestion = async (
     },
     body: JSON.stringify({
       p_submission: submission,
-      p_actor: actor,
+      p_actor: createActor(request, secret),
       p_fingerprint: suggestionFingerprint(submission),
     }),
   })

@@ -119,6 +119,61 @@ it.each([
   }
 })
 
+it("opens the form only when submissions can also be stored", async () => {
+  const { acceptsSuggestions, submitSuggestion } = await import("../../lib/suggestions/server")
+  const settings = {
+    HEALTHMAP_SUGGESTION_HASH_SECRET: "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS",
+    HEALTHMAP_SUGGESTION_SERVICE_KEY: "LOCAL_TEST_ONLY_JWT",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.com",
+  }
+  const request = new Request("https://example.com/api/suggestions")
+  vi.stubEnv("NODE_ENV", "production")
+  try {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value)
+    expect(acceptsSuggestions()).toBe(true)
+    for (const [name, broken] of [
+      ["HEALTHMAP_SUGGESTION_HASH_SECRET", "too short"],
+      ["HEALTHMAP_SUGGESTION_SERVICE_KEY", ""],
+      ["NEXT_PUBLIC_SUPABASE_URL", "http://example.com"],
+    ] as const) {
+      vi.stubEnv(name, broken)
+      expect(acceptsSuggestions()).toBe(false)
+      expect(await submitSuggestion(request, SuggestionSchema.parse(input))).toBeNull()
+      vi.stubEnv(name, settings[name])
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it.each([
+  ["queued", 200],
+  ["duplicate", 200],
+  ["limited", 429],
+  ["conflict", 409],
+])("answers a %s submission with %i", async (state, status) => {
+  const { POST } = await import("../../app/api/suggestions/route")
+  const gateway = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(state))
+  vi.stubEnv("NODE_ENV", "production")
+  vi.stubEnv("HEALTHMAP_SUGGESTION_HASH_SECRET", "LOCAL_TEST_ONLY_SECRET_32_CHARACTERS")
+  vi.stubEnv("HEALTHMAP_SUGGESTION_SERVICE_KEY", "LOCAL_TEST_ONLY_JWT")
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com")
+  try {
+    const response = await POST(
+      new Request("https://healthmap.test/api/suggestions", {
+        method: "POST",
+        headers: { origin: "https://healthmap.test", "content-type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    )
+    expect(response.status).toBe(status)
+    expect(await response.json()).toEqual({ state })
+  } finally {
+    gateway.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})
+
 it("keeps local suggestion storage limited to loopback development", async () => {
   const { isLocalSuggestionDevelopment } = await import("../../lib/suggestions/server")
   vi.stubEnv("NODE_ENV", "development")
