@@ -73,7 +73,9 @@ const installMapSdk = (context: BrowserContext) =>
     route.fulfill({ contentType: "text/javascript", body: NAVER_MAP_TEST_SDK }),
   )
 
-type VisitorLocation = { readonly latitude: number; readonly longitude: number } | "denied"
+/** "held" leaves every request unanswered until the test calls answerLocation. */
+type Coordinates = { readonly latitude: number; readonly longitude: number }
+type VisitorLocation = Coordinates | "denied" | "held"
 
 const installLocation = (page: Page, location: VisitorLocation) =>
   page.addInitScript((visitor) => {
@@ -86,12 +88,23 @@ const installLocation = (page: Page, location: VisitorLocation) =>
         ) => {
           const { dataset } = document.documentElement
           dataset["locationCalls"] = String(Number(dataset["locationCalls"] ?? 0) + 1)
-          if (visitor === "denied") failure({ code: 1 })
+          if (visitor === "held")
+            window.addEventListener(`test:location-${dataset["locationCalls"]}`, (event) =>
+              success({ coords: (event as CustomEvent).detail }),
+            )
+          else if (visitor === "denied") failure({ code: 1 })
           else success({ coords: visitor })
         },
       },
     })
   }, location)
+
+/** Answers the nth location request of a "held" visitor. */
+export const answerLocation = (page: Page, call: number, coordinates: Coordinates) =>
+  page.evaluate(([name, detail]) => window.dispatchEvent(new CustomEvent(name, { detail })), [
+    `test:location-${call}`,
+    coordinates,
+  ] as const)
 
 /** A first visit, so the analytics choice is still open. */
 export const firstVisitTest = base.extend<{ location: VisitorLocation }>({

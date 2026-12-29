@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
-import { expect, test } from "./map-test"
-import { MOBILE, openMap, placeCards, search } from "./places-support"
+import { answerLocation, expect, test } from "./map-test"
+import { MOBILE, openMap, placeCards, resultCount, search } from "./places-support"
 
 test.describe("a visitor in Busan", () => {
   test.use({ location: { latitude: 35.18, longitude: 129.07 } })
@@ -52,6 +52,57 @@ test.describe("a visitor who denies location", () => {
     await search(page).fill("존재하지않는가게gps회귀검증")
     await expect(page.getByTestId("food-map-empty-toast")).toBeVisible()
     await expect(notice).toBeHidden()
+  })
+})
+
+test.describe("a visitor whose location is slow", () => {
+  test.use({ location: "held" })
+  const BUSAN = { latitude: 35.18, longitude: 129.07 }
+  const DAEGU = { latitude: 35.87, longitude: 128.6 }
+
+  /** Records the southern edge of every place search. */
+  const recordSearches = (page: Page) => {
+    const souths: number[] = []
+    page.on("request", (request) => {
+      const { pathname, searchParams } = new URL(request.url())
+      if (pathname === "/api/places" && searchParams.get("mode") === "places")
+        souths.push(Number(searchParams.get("south")))
+    })
+    return souths
+  }
+
+  /** Long enough for an accepted location to have started its own search. */
+  const settle = async (page: Page) => {
+    await expect(page.getByRole("button", { name: "내 위치", exact: true })).toBeEnabled()
+    await page.waitForTimeout(300)
+  }
+
+  test("a late location does not move a search the visitor already started", async ({ page }) => {
+    const souths = recordSearches(page)
+    await openMap(page)
+    await search(page).fill("새싹")
+    await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+    const before = [...souths]
+
+    await answerLocation(page, 1, BUSAN)
+    await settle(page)
+    expect(souths).toEqual(before)
+  })
+
+  test("an older location request cannot replace a newer one", async ({ page }) => {
+    const souths = recordSearches(page)
+    const locate = page.getByRole("button", { name: "내 위치", exact: true })
+    await openMap(page)
+    await answerLocation(page, 1, BUSAN)
+    await expect.poll(() => souths.at(-1)).toBeCloseTo(BUSAN.latitude, 1)
+    await locate.click()
+    await expect(page.locator("html")).toHaveAttribute("data-location-calls", "2")
+    await answerLocation(page, 2, DAEGU)
+    await expect.poll(() => souths.at(-1)).toBeCloseTo(DAEGU.latitude, 1)
+
+    await answerLocation(page, 1, BUSAN)
+    await settle(page)
+    expect(souths.at(-1)).toBeCloseTo(DAEGU.latitude, 1)
   })
 })
 
