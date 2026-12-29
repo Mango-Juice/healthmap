@@ -118,6 +118,12 @@ for (const slowdown of [1, 6]) {
   })
 }
 
+test("the sheet stays centred on the narrowest phones", async ({ page }) => {
+  await openSheet(page, { width: 320, height: 640 })
+  const box = await page.locator(PANEL).boundingBox()
+  expect(box).toMatchObject({ x: 8, width: 304 })
+})
+
 test("a cancelled pointer restores the committed stop", async ({ page }) => {
   const initial = await openSheet(page, MOBILE)
   const dragBy = await pressToggle(page)

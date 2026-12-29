@@ -172,6 +172,17 @@ for (const viewport of [DESKTOP, { width: 1280, height: 580 }, MOBILE]) {
   })
 }
 
+test("showing a card in the collapsed sheet does not push the app off the screen", async ({
+  page,
+}) => {
+  await openMap(page, MOBILE)
+  const before = await search(page).boundingBox()
+  await placeCards(page)
+    .first()
+    .evaluate((card) => card.scrollIntoView())
+  expect(await search(page).boundingBox()).toEqual(before)
+})
+
 test("rapid open and close cycles focus the title, then the visible card, without errors", async ({
   page,
 }) => {

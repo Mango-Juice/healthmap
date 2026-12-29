@@ -4,7 +4,8 @@
   color: var(--hm-ink);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  overflow: hidden;
+  /* Unlike hidden, clip also stops the browser from scrolling the shell to reveal the sheet. */
+  overflow: clip;
 }
 
 .workspace {
@@ -152,7 +153,7 @@
 
 @media (max-width: 360px) {
   .panel {
-    inset-inline: var(--hm-space-2);
+    margin-inline: var(--hm-space-2);
   }
 }
 
