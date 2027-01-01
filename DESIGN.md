@@ -42,7 +42,7 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
   between loading, failed, empty, partial, and complete for the drawer and the list alike.
 - The collapsed drawer names the state too. After a failure it holds its own retry button, and an empty
   result opens it, because the ways out are inside.
-- When a requested location fails, a notice above the drawer says what to do and stays until it is closed.
+- When a requested location fails, a notice over the map says what to do and stays until it is closed.
 
 ## Map and markers
 
@@ -56,11 +56,11 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 - Markers are 40×48 on desktop. On mobile a 36×43 image sits in a 44×48 target. Selection inverts the glyph on
   a ceramic disk, enlarges the pin by half (60×72 on desktop, 54×64.5 on mobile) in the same color, and raises
   the z-index, so it stands out among overlapping pins. Its tip stays on the same coordinate.
-- Below `900px` the map moves straight up when the cards hide the selected pin, just far enough to show it, and
-  once per selection. It stays for a visible pin, for a place outside the map, and when the place closes. This
-  move never offers `이 지역 재검색` or reloads the list.
-- The NAVER zoom links and arrow keys move the map, and `+` and `-` zoom it, but only while the map has focus.
-  The links are 28×28, the size NAVER fixes, and the keys do the same.
+- Below `900px` the map moves straight up when the cards hide the selected pin, just far enough to show it: once
+  per selection, and once more after the consent card is answered. It stays for a visible pin, for a place outside
+  the map, and when the place closes. This move never offers `이 지역 재검색` or reloads the list.
+- Arrow keys move the map, and `+` and `-` zoom it, only while the map has focus. The NAVER zoom links zoom it
+  too, and stay 28×28 because NAVER fixes their size.
 - Never substitute a synthetic basemap. Before tiles are ready the map shows a loading status; a missing key,
   authorization failure, or timeout shows the error alert and no markers. `내 위치` stays, because it also
   moves the list search.
@@ -77,8 +77,9 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 ## Analytics consent
 
 - A first visit shows a card with `허용`, `거부`, and `자세히`. It neither dims the map nor takes focus, and
-  ignoring it or opening details grants nothing. It sits above the drawer below `900px`, and floats in the
-  bottom corner from `900px` or when the window is too short (under `560px`) to hold both.
+  ignoring it or opening details grants nothing. It shares one column with the location
+  notice and `이 지역 재검색`, so that none covers another: above the drawer below `900px`, and in the bottom corner
+  of the map from `900px`. Only below `900px` in a window under `450px` high does it float over the drawer.
 - A saved choice persists. A storage failure keeps the choice available with an error message.
 - The masthead settings button opens the same preference in a native dialog and regains focus on close.
 
