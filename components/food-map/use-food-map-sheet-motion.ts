@@ -91,6 +91,7 @@ export function useFoodMapSheetMotion({
   selectedId,
 }: SheetMotionProperties) {
   const stackRef = useRef<HTMLDivElement>(null)
+  const cardsRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const activeDrag = useRef<SheetDrag | undefined>(undefined)
   const committedOffset = useRef(0)
@@ -114,17 +115,20 @@ export function useFoodMapSheetMotion({
 
   /** What the collapsed sheet hides of the map, wherever its animation currently is. */
   const readCover = (): MapCover | undefined => {
-    const stack = stackRef.current
-    if (!stack || !window.matchMedia(compactSheetQuery).matches) return undefined
-    measure()
-    // The stack holds the dock while it shows, then the consent slot, then the panel. An empty slot
-    // starts where the panel does. Layout offsets leave out the transform that is still running.
-    const tops = [...stack.children].flatMap((child) =>
-      child instanceof HTMLElement ? [child.offsetTop + committedOffset.current] : [],
+    const cards = cardsRef.current
+    // Below the dock, and where the panel starts while the slot is empty.
+    const consentSlot = cards?.lastElementChild
+    if (
+      !(cards && consentSlot instanceof HTMLElement) ||
+      !window.matchMedia(compactSheetQuery).matches
     )
-    const clearTop = tops.at(0)
-    const top = tops.at(-2)
-    return clearTop === undefined || top === undefined ? undefined : { clearTop, top }
+      return undefined
+    measure()
+    // Layout offsets leave out the transform that is still running.
+    return {
+      clearTop: cards.offsetTop + committedOffset.current,
+      top: consentSlot.offsetTop + committedOffset.current,
+    }
   }
 
   const restoreCommittedStop = useCallback((): void => {
@@ -244,6 +248,7 @@ export function useFoodMapSheetMotion({
   }
 
   return {
+    cardsRef,
     panelRef,
     readCover,
     stackRef,

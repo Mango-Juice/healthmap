@@ -55,7 +55,7 @@
 }
 
 .banner[data-floating="false"] {
-  margin: 0 var(--hm-space-3) var(--hm-space-2);
+  margin-inline: var(--hm-space-3);
   min-block-size: 0;
   pointer-events: auto;
 }
@@ -136,6 +136,12 @@
 @media (prefers-reduced-motion: reduce) {
   .banner {
     animation: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .banner[data-floating="false"] {
+    margin-block-end: var(--hm-space-2);
   }
 }
 

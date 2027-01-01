@@ -15,9 +15,27 @@
   min-inline-size: 0;
 }
 
-.panelStack,
-.consentSlot {
+.panelStack {
   display: contents;
+}
+
+/* Everything that floats over the lower map shares one column, so nothing in it covers the rest. */
+.mapCards {
+  position: absolute;
+  inset: 0 0 var(--hm-space-4) var(--hm-pane-wide);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: calc(var(--hm-layer-detail) + 1);
+}
+
+.consentSlot {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: calc(var(--hm-pane-wide) + var(--hm-space-12) + 2 * var(--hm-space-3));
+  min-block-size: 0;
 }
 
 .suggestAction {
@@ -124,17 +142,21 @@
     transition: none;
   }
 
-  .consentSlot {
-    display: flex;
+  .mapCards {
+    position: static;
     flex: 0 1 auto;
-    flex-direction: column;
     min-block-size: 0;
+  }
+
+  .consentSlot {
+    align-self: stretch;
+    max-inline-size: none;
   }
 
   .panel {
     block-size: min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6)));
-    min-block-size: min(var(--hm-food-map-place-preview), 42dvb);
-    /* Gives way to the consent card. */
+    min-block-size: var(--hm-food-map-sheet-peek);
+    /* Shrinks long before the consent card does, down to its handle. */
     flex: 0 999 auto;
     border: var(--hm-border-width) solid var(--hm-border);
     border-radius: var(--hm-radius-panel);
@@ -160,7 +182,7 @@
 
   .panel[data-selected="true"][data-expanded="false"] .panelContent {
     max-block-size: calc(
-      min(var(--hm-food-map-place-preview), 42dvb) -
+      var(--hm-food-map-place-preview) -
       var(--hm-control-min) -
       2 *
       var(--hm-border-width)

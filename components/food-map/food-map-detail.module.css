@@ -247,7 +247,7 @@
   }
 
   .detail[data-expanded="false"] > .scrollBody {
-    max-block-size: calc(min(var(--hm-food-map-place-preview), 42dvb) - var(--hm-control-min));
+    max-block-size: calc(var(--hm-food-map-place-preview) - var(--hm-control-min));
   }
 
   .detail[data-expanded="false"] .detailMore,

@@ -29,8 +29,8 @@ import { useNaverMapAdapter } from "./use-naver-map-adapter"
 import { usePlaceSelection } from "./use-place-selection"
 import { useRevealSelectedPlace } from "./use-reveal-selected-place"
 
-/** A shorter window has no room for the consent card above the sheet, so there it floats. */
-const consentAboveSheetQuery = `${compactSheetQuery} and (min-height: 560px)`
+/** Too short to hold the consent card above the sheet, so there it floats over both. */
+const shortSheetQuery = `${compactSheetQuery} and (max-height: 449px)`
 
 /** Shown only after the visitor asked for their location. */
 const LOCATION_NOTICES = {
@@ -46,7 +46,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
   const [trayExpanded, setTrayExpanded] = useState(false)
   const [locationAsked, setLocationAsked] = useState(false)
   const [consentSlot, setConsentSlot] = useState<HTMLDivElement | null>(null)
-  const consentAboveSheet = useMediaQuery(consentAboveSheetQuery)
+  const consentFloats = useMediaQuery(shortSheetQuery)
   const compactMarkers = useMediaQuery("(max-width: 767px)")
   const resultsScroll = useRef<HTMLElement>(null)
   const locateButton = useRef<HTMLButtonElement>(null)
@@ -181,7 +181,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
         action={
           <>
             <AnalyticsSettings
-              bannerSlot={consentAboveSheet ? consentSlot : null}
+              bannerSlot={consentFloats ? null : consentSlot}
               preference={consent}
             />
             <Link className={styles["suggestAction"]} href="/suggest">
@@ -203,15 +203,17 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
         }}
       >
         <div className={styles["panelStack"]} ref={sheet.stackRef}>
-          <FoodMapDock
-            notice={locationAsked ? LOCATION_NOTICES[location.status] : undefined}
-            onCloseNotice={closeLocationNotice}
-            pending={map.state === "ready" && viewport.pending}
-            onArea={searchVisibleArea}
-            outsideCount={empty ? catalog.regions?.total : undefined}
-            onOutside={recovery.showOutsideResults}
-          />
-          <div className={styles["consentSlot"]} ref={setConsentSlot} />
+          <div className={styles["mapCards"]} ref={sheet.cardsRef}>
+            <FoodMapDock
+              notice={locationAsked ? LOCATION_NOTICES[location.status] : undefined}
+              onCloseNotice={closeLocationNotice}
+              pending={map.state === "ready" && viewport.pending}
+              onArea={searchVisibleArea}
+              outsideCount={empty ? catalog.regions?.total : undefined}
+              onOutside={recovery.showOutsideResults}
+            />
+            <div className={styles["consentSlot"]} ref={setConsentSlot} />
+          </div>
           <section
             ref={sheet.panelRef}
             aria-label="건강식 검색 결과"
