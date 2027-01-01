@@ -12,39 +12,42 @@
   z-index: calc(var(--hm-layer-detail) + 1);
 }
 
-.toastSlot {
-  grid-row: 1;
-  display: flex;
-  justify-content: center;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.toast {
+.notice {
   display: flex;
   align-items: center;
-  justify-content: center;
-  inline-size: fit-content;
   max-inline-size: 100%;
-  min-inline-size: 0;
   border: var(--hm-border-width) solid var(--hm-border);
   border-radius: var(--hm-radius-card);
   background: var(--hm-surface);
   color: var(--hm-ink);
   box-shadow: var(--hm-shadow-control);
-  padding-inline: var(--hm-space-3);
-  text-align: center;
-  pointer-events: none;
+  padding-inline-start: var(--hm-space-3);
+  pointer-events: auto;
 }
 
-.toast p {
+.notice p {
   min-inline-size: 0;
   margin: 0;
   padding-block: var(--hm-space-2);
-  font-size: var(--hm-type-caption);
+  font-size: var(--hm-type-label);
   line-height: var(--hm-leading-tight);
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+}
+
+.notice button {
+  display: grid;
+  flex: 0 0 var(--hm-control-min);
+  min-block-size: var(--hm-control-min);
+  place-items: center;
+  border: 0;
+  border-radius: var(--hm-radius-card);
+  background: transparent;
+  color: var(--hm-ink-muted);
+  cursor: pointer;
+}
+
+.notice svg {
+  inline-size: var(--hm-icon-md);
+  block-size: var(--hm-icon-md);
 }
 
 .areaSearch {
@@ -81,6 +84,11 @@
   pointer-events: auto;
 }
 
+.notice button:focus-visible {
+  outline: var(--hm-focus-ring) solid var(--hm-focus-color);
+  outline-offset: calc(-1 * var(--hm-focus-ring));
+}
+
 .outsideResults:focus-visible {
   outline: var(--hm-focus-ring) solid var(--hm-focus-color);
   outline-offset: var(--hm-space-1);
@@ -113,10 +121,6 @@
 }
 
 @media (max-width: 899px) {
-  .toastSlot {
-    inline-size: 100%;
-  }
-
   .dock {
     position: relative;
     inset: auto;

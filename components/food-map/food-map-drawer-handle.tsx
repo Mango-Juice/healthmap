@@ -3,11 +3,13 @@
 import type { ComponentProps } from "react"
 
 import { Icon } from "../ui/health-map-icons"
+import hidden from "../ui/visually-hidden.module.css"
 import styles from "./food-map-drawer-handle.module.css"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
+import type { ResultSummary } from "./result-summary"
 
 type Properties = {
-  readonly count: number
+  readonly summary: ResultSummary
   readonly loading: boolean
   readonly expanded: boolean
   readonly toggleProps: Pick<
@@ -20,6 +22,7 @@ type Properties = {
     | "onPointerUp"
   >
   readonly onClose: () => void
+  readonly onRetry: () => void
   readonly selectedName: string | undefined
   readonly selectedStoreOnly: boolean
 }
@@ -28,16 +31,19 @@ type Properties = {
 export const findDrawerToggle = () => document.querySelector<HTMLElement>("[data-drawer-toggle]")
 
 export function FoodMapDrawerHandle({
-  count,
+  summary,
   loading,
   expanded,
   toggleProps,
   onClose,
+  onRetry,
   selectedName,
   selectedStoreOnly,
 }: Properties) {
   const selectedLabel = selectedStoreOnly ? "매장 정보" : "메뉴"
   const label = `${selectedName ? selectedLabel : "검색 결과"} ${expanded ? "접기" : "펼치기"}`
+  // The open sheet has its own message and retry button.
+  const showsFailure = summary.state === "failed" && !expanded
   return (
     <div
       className={styles["bar"]}
@@ -61,12 +67,33 @@ export function FoodMapDrawerHandle({
             {expanded ? "접기" : selectedStoreOnly ? "정보 펼치기" : "메뉴 펼치기"}
           </span>
         ) : (
-          <span className={styles["count"]}>
-            <b>{loading ? <FoodMapLoadingStatus label="찾는 중" /> : `${count}곳`}</b>
+          <span className={styles["count"]} data-state={summary.state}>
+            {summary.state === "loading" ? (
+              <FoodMapLoadingStatus label={summary.label} />
+            ) : (
+              summary.label
+            )}
           </span>
         )}
         <Icon name="chevron-down" />
       </button>
+      {showsFailure ? (
+        <>
+          <span className={hidden["visuallyHidden"]} role="alert">
+            장소를 불러오지 못했어요.
+          </span>
+          <button
+            className={styles["retry"]}
+            onClick={() => {
+              findDrawerToggle()?.focus({ preventScroll: true })
+              onRetry()
+            }}
+            type="button"
+          >
+            다시 시도
+          </button>
+        </>
+      ) : null}
       {selectedName ? (
         <button
           className={styles["close"]}

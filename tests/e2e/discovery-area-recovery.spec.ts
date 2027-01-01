@@ -81,7 +81,7 @@ test("one outside region is recovered, fitted, and focused on both layouts", asy
 
     await expect(placeCard(page, "성수 건강식당")).toBeVisible()
     await expect(page.getByRole("button", { name: "성수 건강식당", exact: true })).toBeVisible()
-    await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+    await expect(resultCount(page)).toHaveText("1곳")
     await expect(page.getByTestId("food-map-naver-map")).toHaveAttribute(
       "data-fit-bounds",
       /"maxZoom":15/u,
@@ -148,8 +148,9 @@ test("no match anywhere and a failed region lookup stay distinct, and the lookup
     })
   })
   await page.goto("/")
-  const nothingFound = page.getByText("이 조건에서 찾은 곳이 없어요.")
+  const nothingFound = page.getByText("이 지역에서 찾은 곳이 없어요.")
   await expect(nothingFound).toBeVisible()
+  await expect(page.getByText("지도를 옮겨보세요.")).toBeVisible()
   await expect(page.getByRole("button", { name: /현재 지도 밖/u })).toHaveCount(0)
 
   regions = "failing"

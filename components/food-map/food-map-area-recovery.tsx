@@ -2,6 +2,7 @@ import type { RefObject } from "react"
 import type { DiscoveryRegionDto } from "../../lib/discovery/dto"
 import { ActionButton } from "../ui/health-map-primitives"
 import styles from "./food-map-area-recovery.module.css"
+import { formatPlaceCount } from "./result-summary"
 
 type Properties = {
   readonly headingRef: RefObject<HTMLHeadingElement | null>
@@ -38,7 +39,7 @@ export function FoodMapAreaRecovery({
             <li key={region.id}>
               <button onClick={() => onSelect(region)} type="button">
                 <span>{region.label}</span>
-                <strong>{region.count}곳</strong>
+                <strong>{formatPlaceCount(region.count)}</strong>
               </button>
             </li>
           ))}

@@ -27,13 +27,22 @@ import { useMediaQuery } from "./use-media-query"
 import { useNaverMapAdapter } from "./use-naver-map-adapter"
 import { usePlaceSelection } from "./use-place-selection"
 
+/** Shown only after the visitor asked for their location. */
+const LOCATION_NOTICES = {
+  available: undefined,
+  denied: "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하거나 지도를 옮겨 찾아보세요.",
+  requesting: undefined,
+  unavailable: "위치를 확인하지 못했어요. 다시 눌러보거나 지도를 옮겨 찾아보세요.",
+} as const
+
 export function FoodMap({ clientId }: { readonly clientId: string | undefined }) {
   const [filter, setFilter] = useState<DiscoveryFilter>("all")
   const [query, setQuery] = useState("")
   const [trayExpanded, setTrayExpanded] = useState(false)
-  const [locationRequest, setLocationRequest] = useState(0)
+  const [locationAsked, setLocationAsked] = useState(false)
   const compactMarkers = useMediaQuery("(max-width: 767px)")
   const resultsScroll = useRef<HTMLElement>(null)
+  const locateButton = useRef<HTMLButtonElement>(null)
   const mapViewCaptured = useRef(false)
 
   const captureMapView = useCallback(() => {
@@ -47,9 +56,10 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
   const viewport = useFoodMapViewport(location.point)
   const { bounds, region } = viewport
   const catalog = useFoodMapQuery({ bounds, region, query, filter })
-  const empty = !catalog.loading && !catalog.failed && catalog.total === 0
+  const empty = catalog.summary.state === "empty"
+  // The ways out of an empty result are in the sheet.
   useEffect(() => {
-    if (empty) setTrayExpanded(false)
+    if (empty) setTrayExpanded(true)
   }, [empty])
 
   const selection = usePlaceSelection({
@@ -137,18 +147,16 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
     captureProductAnalytics({ event: "search_area_applied", properties: {} })
   }
   const locateVisitor = (): void => {
-    setLocationRequest((attempt) => attempt + 1)
+    setLocationAsked(true)
     viewport.requestLocation()
     location.request()
     selection.clear()
     setTrayExpanded(false)
   }
-  const expireLocationFailure = useCallback(() => setLocationRequest(0), [])
-  const emptyHint = query.trim()
-    ? "검색어를 바꿔보세요."
-    : filter !== "all"
-      ? "필터를 바꿔보세요."
-      : "지도를 옮겨보세요."
+  const closeLocationNotice = (): void => {
+    setLocationAsked(false)
+    locateButton.current?.focus({ preventScroll: true })
+  }
 
   return (
     <section aria-label="건강식 지도" className={styles["shell"]}>
@@ -176,11 +184,8 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
       >
         <div className={styles["panelStack"]} ref={sheet.stackRef}>
           <FoodMapDock
-            emptyHint={empty ? emptyHint : undefined}
-            locationFailure={
-              locationRequest > 0 && location.status === "unavailable" ? locationRequest : undefined
-            }
-            onLocationFailureExpire={expireLocationFailure}
+            notice={locationAsked ? LOCATION_NOTICES[location.status] : undefined}
+            onCloseNotice={closeLocationNotice}
             pending={map.state === "ready" && viewport.pending}
             onArea={searchVisibleArea}
             outsideCount={empty ? catalog.regions?.total : undefined}
@@ -194,11 +199,12 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
             data-selected={selected !== undefined}
           >
             <FoodMapDrawerHandle
-              count={catalog.total}
+              summary={catalog.summary}
               loading={catalog.loading}
               expanded={trayExpanded}
               toggleProps={sheet.toggleProps}
               onClose={selection.close}
+              onRetry={catalog.retry}
               selectedName={selected?.place.name}
               selectedStoreOnly={selected?.place.listingKind === "store_only"}
             />
@@ -207,6 +213,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
                 <FoodMapDetail
                   key={selected.place.id}
                   expanded={trayExpanded}
+                  filtered={query.trim() !== "" || filter !== "all"}
                   onClose={selection.close}
                   result={selected}
                   titleRef={selection.titleRef}
@@ -218,7 +225,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
                   sortBasis={catalog.sortBasis}
                   sortOrigin={catalog.sortOrigin}
                   onSelect={(placeId, trigger) => openPlace(placeId, "list", trigger)}
-                  total={catalog.total}
+                  summary={catalog.summary}
                   loading={catalog.loading}
                   failed={catalog.failed}
                   onRetry={catalog.retry}
@@ -262,6 +269,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
           <FoodMapControls
             state={map.state}
             onRetry={map.retry}
+            locateRef={locateButton}
             locating={location.status === "requesting"}
             onLocate={locateVisitor}
           />

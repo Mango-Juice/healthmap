@@ -10,6 +10,7 @@ import type { DiscoveryFilter } from "../../lib/discovery/menu-selection"
 import { normalizeDiscoveryQuery } from "../../lib/discovery/query-contract"
 import type { ViewportBounds } from "../../lib/domain/geo"
 import { loadResource } from "../../lib/http/load-resource"
+import { summarizeResults } from "./result-summary"
 
 type Query = {
   readonly bounds: ViewportBounds | undefined
@@ -52,7 +53,6 @@ export function useFoodMapQuery({ bounds, region, query, filter }: Query) {
   const [loadedKey, setLoadedKey] = useState(key)
   const requestId = `${key}\u0000${retry}`
   const requestCursor = cursor?.key === key ? cursor.value : undefined
-  const current = loadedKey === key
   const failed = failedRequestId === requestId
 
   useEffect(() => {
@@ -110,14 +110,22 @@ export function useFoodMapQuery({ bounds, region, query, filter }: Query) {
     )
   }, [filter, key, query, requestCursor, requestId])
 
-  const loaded = current ? page : undefined
+  const loaded = loadedKey === key ? page : undefined
   const nextCursor = loaded?.nextCursor
+  const results = loaded?.results ?? NO_RESULTS
+  // A retry renders once before its request starts, and that must not look like an empty answer.
+  const busy = !failed && (loading || loaded === undefined)
   return {
+    summary: summarizeResults({
+      failed,
+      loading: busy,
+      shown: results.length,
+      total: loaded?.total ?? 0,
+    }),
     sortBasis: loaded?.sortBasis,
     sortOrigin: loaded?.sortOrigin,
-    results: loaded?.results ?? NO_RESULTS,
-    total: loaded?.total ?? 0,
-    loading: !failed && (loading || !current),
+    results,
+    loading: busy,
     failed,
     loadMore: nextCursor ? () => setCursor({ key, value: nextCursor }) : undefined,
     retry: () => {

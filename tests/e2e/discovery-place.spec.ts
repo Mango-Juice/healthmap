@@ -16,8 +16,7 @@ import {
   search,
 } from "./places-support"
 
-const matchingMenus = (page: Page) =>
-  page.getByRole("region", { name: "조건에 맞는 메뉴", exact: true })
+const matchingMenus = (page: Page) => page.getByRole("region", { name: "메뉴", exact: true })
 const placeTitle = (page: Page, name: string) => page.getByRole("heading", { level: 2, name })
 const closePlace = (page: Page) => page.getByRole("button", { name: "장소 닫기", exact: true })
 const leavePlace = (page: Page) =>
@@ -115,7 +114,7 @@ test("discovery, place actions, and suggestion context connect without sending a
   await expect(resultCount(page)).toHaveText("2곳 중 1곳")
   await page.getByRole("button", { name: "장소 더 보기" }).click()
   await expect(placeCards(page)).toHaveCount(2)
-  await expect(resultCount(page)).toHaveText("2곳 중 2곳")
+  await expect(resultCount(page)).toHaveText("2곳")
 
   const name = "새싹 네모식당"
   const card = placeCard(page, name)
@@ -364,7 +363,8 @@ for (const viewport of [DESKTOP, MOBILE]) {
     await expect(icon).toHaveAttribute("src", "/markers/food-map-salad_poke-selected.svg")
     await expect(store.locator('[data-category="salad_poke"]')).toHaveText("샐러드·포케")
     await expect(store).toContainText("이 지점의 상세 메뉴는 아직 등록되지 않았어요.")
-    await expect(page.getByLabel("조건에 맞는 메뉴")).toHaveCount(0)
+    await expect(matchingMenus(page)).toHaveCount(0)
+    await expect(page.getByText(/^장소 정보는 서브웨이 공식 사이트/u)).toBeAttached()
     await expect(page.getByRole("link", { name: "장소 정보 보기" })).toHaveAttribute(
       "href",
       "https://www.subway.co.kr/storeDetail?franchiseNo=1",

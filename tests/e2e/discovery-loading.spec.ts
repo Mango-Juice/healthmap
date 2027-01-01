@@ -1,11 +1,13 @@
 import { analyticsTest } from "./analytics-transport"
 import { expect, test } from "./map-test"
 import {
+  collapseResults,
   createGate,
   DESKTOP,
   expandResults,
   MOBILE,
   openMap,
+  paginateCatalog,
   placeCards,
   resultCount,
   retryPlaces,
@@ -41,7 +43,59 @@ test("a slow place query keeps visible progress until results arrive", async ({ 
   await expect(indicator).not.toHaveCSS("animation-name", "none")
   response.open()
   await expect(status).toBeHidden()
-  await expect(resultCount(page)).toHaveText(/^\d+곳 중 \d+곳$/u)
+  await expect(resultCount(page)).toHaveText(/^\d+곳$/u)
+})
+
+test("the collapsed phone sheet tells loading, failure, and results apart", async ({ page }) => {
+  const response = createGate()
+  let failing = true
+  await routeCatalog(page, "places", async (route) => {
+    await response.opened
+    return failing ? unavailable(route) : route.continue()
+  })
+  await page.setViewportSize(MOBILE)
+  await page.goto("/")
+  const count = expandResults(page)
+  const retry = page
+    .getByTestId("food-map-drawer-handle")
+    .getByRole("button", { name: "다시 시도", exact: true })
+  await expect(count).toHaveText("찾는 중")
+  await expect(retry).toHaveCount(0)
+
+  response.open()
+  await expect(count).toHaveText("불러오지 못했어요")
+  await expect(retry).toBeInViewport()
+  await expect(page.getByTestId("food-map-drawer-handle").getByRole("alert")).toHaveText(
+    "장소를 불러오지 못했어요.",
+  )
+
+  failing = false
+  await retry.click()
+  await expect(count).toHaveText("5곳")
+  await expect(count).toBeFocused()
+  await expect(retry).toHaveCount(0)
+})
+
+test("an empty result opens the phone sheet, which holds the ways out", async ({ page }) => {
+  await routeCatalog(page, "places", async (route) => {
+    const catalog = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...catalog, nextCursor: null, results: [], total: 0 } })
+  })
+  await page.setViewportSize(MOBILE)
+  await page.goto("/")
+  await expect(collapseResults(page)).toHaveText("0곳")
+  await expect(retryPlaces(page)).toHaveCount(0)
+  await expect(page.getByText("이 지역에서 찾은 곳이 없어요.")).toBeInViewport()
+})
+
+test("loading more keeps the count honest and the keyboard in place", async ({ page }) => {
+  await paginateCatalog(page)
+  await openMap(page)
+  await expect(resultCount(page)).toHaveText("5곳 중 1곳")
+  await page.getByRole("button", { name: "장소 더 보기" }).press("Enter")
+  await expect(placeCards(page)).toHaveCount(2)
+  // The last page takes the button away, so focus moves on to the first new place.
+  await expect(placeCards(page).nth(1)).toBeFocused()
 })
 
 test("a place request that never answers becomes a retryable error", async ({ page }) => {
@@ -74,7 +128,7 @@ test("failed first and changed queries stop progress and recover on retry", asyn
   await expect(page.getByTestId("discovery-loading-indicator")).toHaveCount(0)
   failing = false
   await retryPlaces(page).click()
-  await expect(resultCount(page)).toHaveText("0곳 중 0곳")
+  await expect(resultCount(page)).toHaveText("0곳")
 })
 
 analyticsTest(
@@ -123,7 +177,7 @@ test("a single database timeout still ends in results without an error screen", 
   // A new query each time, because a retry shares the servers and their caches with the first try.
   await search(page).fill(`세 가지 균형 접시 cold-${crypto.randomUUID()}`)
 
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   expect(statuses).toEqual([503, 200])
   await expect(page.locator("body")).not.toHaveAttribute("data-saw-error")
 })
@@ -160,7 +214,7 @@ test("a transient detail failure keeps the known summary and loading until recov
   await expect(page.getByRole("button", { name: "상세 정보 다시 불러오기" })).toHaveCount(0)
   retry.open()
   await expect(loading).toBeHidden()
-  await expect(page.getByRole("region", { name: "조건에 맞는 메뉴", exact: true })).toBeVisible()
+  await expect(page.getByRole("region", { name: "메뉴", exact: true })).toBeVisible()
   expect(requests).toBe(2)
 })
 

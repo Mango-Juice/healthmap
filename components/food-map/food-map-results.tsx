@@ -1,12 +1,13 @@
-import type { ReactNode, RefObject } from "react"
+import { type ReactNode, type RefObject, useEffect, useRef } from "react"
 import type { DiscoveryPlaceResultDto } from "../../lib/discovery/dto"
 import { ActionButton } from "../ui/health-map-primitives"
 import { FoodMapLoadingStatus } from "./food-map-loading-status"
 import { FoodMapResultCard, type ResultCardProperties } from "./food-map-result-card"
 import styles from "./food-map-results.module.css"
+import type { ResultSummary } from "./result-summary"
 
 type Properties = Omit<ResultCardProperties, "result"> & {
-  readonly total: number
+  readonly summary: ResultSummary
   readonly loading: boolean
   readonly failed: boolean
   readonly onRetry: () => void
@@ -21,7 +22,7 @@ type Properties = Omit<ResultCardProperties, "result"> & {
 export function FoodMapResults({
   sortBasis,
   sortOrigin,
-  total,
+  summary,
   loading,
   failed,
   onRetry,
@@ -32,10 +33,21 @@ export function FoodMapResults({
   headingRef,
   scrollRef,
 }: Properties) {
+  const listRef = useRef<HTMLOListElement>(null)
+  const loadMoreFrom = useRef<number>(undefined)
+  useEffect(() => {
+    const from = loadMoreFrom.current
+    if (from === undefined || results.length <= from) return
+    loadMoreFrom.current = undefined
+    // The last page removes the button that had focus, so continue at its first new place.
+    if (!onLoadMore && document.activeElement === document.body)
+      listRef.current?.querySelectorAll("button")[from]?.focus()
+  }, [onLoadMore, results])
+
   const renderBody = (): ReactNode => {
     if (results.length > 0)
       return (
-        <ol aria-label="건강식 검색 결과" className={styles["list"]}>
+        <ol ref={listRef} aria-label="건강식 검색 결과" className={styles["list"]}>
           {results.map((result) => (
             <FoodMapResultCard
               key={result.place.id}
@@ -47,7 +59,7 @@ export function FoodMapResults({
           ))}
         </ol>
       )
-    if (failed)
+    if (summary.state === "failed")
       return (
         <div className={styles["empty"]} role="alert">
           <strong>장소를 불러오지 못했어요.</strong>
@@ -56,7 +68,7 @@ export function FoodMapResults({
           </ActionButton>
         </div>
       )
-    if (loading)
+    if (summary.state === "loading")
       return (
         <div className={styles["empty"]}>
           <FoodMapLoadingStatus label="장소를 찾고 있어요." />
@@ -73,7 +85,7 @@ export function FoodMapResults({
         </h2>
         <div className={styles["resultsMeta"]}>
           <output aria-label="검색 결과 수" aria-live="polite">
-            {loading ? "찾는 중" : `${total}곳 중 ${results.length}곳`}
+            {summary.label}
           </output>
         </div>
       </header>
@@ -88,12 +100,17 @@ export function FoodMapResults({
       ) : null}
       {onLoadMore && !failed ? (
         <div className={styles["pagination"]}>
-          <ActionButton onClick={onLoadMore} disabled={loading} variant="secondary">
-            {loading ? <FoodMapLoadingStatus label="불러오는 중" /> : "장소 더 보기"}
+          <ActionButton
+            loading={loading}
+            onClick={() => {
+              loadMoreFrom.current = results.length
+              onLoadMore()
+            }}
+            variant="secondary"
+          >
+            {loading ? "불러오는 중" : "장소 더 보기"}
           </ActionButton>
-          <span>
-            {total}곳 중 {results.length}곳 표시
-          </span>
+          <span>{summary.label} 표시</span>
         </div>
       ) : null}
     </section>

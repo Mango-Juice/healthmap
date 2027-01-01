@@ -24,37 +24,28 @@ export function FoodMapMenuList({ menus, title }: Properties) {
     <section aria-label={title} className={styles["menus"]}>
       <h3>{title}</h3>
       <ul>
-        {visibleMenus.map((menu, index) => {
+        {visibleMenus.map((menu) => {
           const facts = discoveryMenuFactLabel(menu)
           const dietaryNote = discoveryMenuDietaryNote(menu.facts.dietary)
           return (
             <li key={menu.id}>
-              <span aria-hidden="true" className={styles["menuIndex"]}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <div className={styles["menuContent"]}>
-                <h4>{presentDiscoveryMenuName(menu.name)}</h4>
-                {facts ? (
-                  <p className={styles["menuFacts"]}>{facts}</p>
-                ) : (
-                  <FoodMapCategoryTags menus={[menu]} />
-                )}
-                {menu.facts.selection_reasons
-                  .filter(
-                    (reason, index, reasons) =>
-                      presentDiscoveryMenuName(reason.text) !==
-                        presentDiscoveryMenuName(menu.name) &&
-                      reason.text !== menu.facts.ordering_note &&
-                      reasons.findIndex((candidate) => candidate.text === reason.text) === index,
-                  )
-                  .map((reason) => (
-                    <p key={reason.kind}>{reason.text}</p>
-                  ))}
-                {menu.facts.ordering_note ? (
-                  <p className={styles["orderingNote"]}>{menu.facts.ordering_note}</p>
-                ) : null}
-                {dietaryNote ? <p>{dietaryNote}</p> : null}
-              </div>
+              <h4>{presentDiscoveryMenuName(menu.name)}</h4>
+              <FoodMapCategoryTags menus={[menu]} />
+              {facts ? <p className={styles["menuFacts"]}>{facts}</p> : null}
+              {menu.facts.selection_reasons
+                .filter(
+                  (reason, index, reasons) =>
+                    presentDiscoveryMenuName(reason.text) !== presentDiscoveryMenuName(menu.name) &&
+                    reason.text !== menu.facts.ordering_note &&
+                    reasons.findIndex((candidate) => candidate.text === reason.text) === index,
+                )
+                .map((reason) => (
+                  <p key={reason.kind}>{reason.text}</p>
+                ))}
+              {menu.facts.ordering_note ? (
+                <p className={styles["orderingNote"]}>{menu.facts.ordering_note}</p>
+              ) : null}
+              {dietaryNote ? <p>{dietaryNote}</p> : null}
             </li>
           )
         })}
