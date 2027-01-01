@@ -75,6 +75,15 @@ export function useFoodMapViewport(point: GeoPoint | undefined) {
       interact()
       userMoved.current = true
     },
+    /** Keeps a move that the app makes from looking like a search of a new area. */
+    allowMove: ({ latitude, longitude }: GeoPoint) => {
+      const expected = requestedView.current
+      requestedView.current = {
+        latitude: expected.latitude + latitude,
+        longitude: expected.longitude + longitude,
+        zoom: expected.zoom,
+      }
+    },
     requestLocation: () => {
       followLocation.current = true
       userMoved.current = false

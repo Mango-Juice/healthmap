@@ -1,31 +1,76 @@
 import { type BrowserContext, test as base, expect, type Page } from "@playwright/test"
 
+/** Follows what was measured on the real SDK: anchors, offsets, panning, keys, and zoom links. */
 const NAVER_MAP_TEST_SDK = `(() => {
-  const markerPosition = (map, point) => {
-    const south = map.bounds.sw.latitude; const north = map.bounds.ne.latitude
-    const west = map.bounds.sw.longitude; const east = map.bounds.ne.longitude
-    return { left: 15 + ((point.longitude - west) / (east - west)) * 70, top: 25 + ((north - point.latitude) / (north - south)) * 50 }
-  }
   class LatLng {
     constructor(latitude, longitude) { this.latitude = latitude; this.longitude = longitude }
     lat() { return this.latitude }
     lng() { return this.longitude }
   }
+  class Point {
+    constructor(x, y) { this.x = x; this.y = y }
+    clone() { return new Point(this.x, this.y) }
+  }
   class Map {
     constructor(element, options) {
-      this.element = element; this.center = options.center; this.zoom = options.zoom
+      this.element = element; this.center = options.center; this.zoom = options.zoom; this.markers = new Set()
       this.bounds = { sw: new LatLng(options.center.latitude - .018, options.center.longitude - .023), ne: new LatLng(options.center.latitude + .018, options.center.longitude + .023) }
-      this.listeners = {}; element.style.position = "relative"
+      this.origin = this.bounds
+      this.listeners = {}; element.style.position = "relative"; element.tabIndex = 0
       element.innerHTML = '<canvas data-test-naver-map width="20" height="20"></canvas>'
+      if (options.zoomControl) this.addZoomLinks()
+      document.addEventListener("keydown", (event) => {
+        if (document.activeElement === element) this.listeners.keydown?.({ keyboardEvent: event })
+      })
       window.__healthMapTestMaps ??= []; window.__healthMapTestMaps.push(this)
     }
-    setCenter(center) { this.center = center }
-    setZoom(zoom) { this.zoom = zoom }
+    addZoomLinks() {
+      const control = document.createElement("div"); control.style.cssText = "position:absolute;top:10px;left:10px;width:28px"
+      for (const [name, step] of [["지도 확대", 1], ["지도 축소", -1]]) {
+        const link = document.createElement("a"); link.href = "#"; link.setAttribute("aria-label", name); link.textContent = step > 0 ? "+" : "-"
+        link.style.cssText = "display:block;width:28px;height:28px;background:#fff;text-align:center"
+        link.addEventListener("click", (event) => event.preventDefault()); link.addEventListener("mousedown", () => this.setZoom(this.zoom + step))
+        control.append(link)
+      }
+      this.element.append(control)
+    }
+    // The bounds fill the middle of the element, so that no marker sits on its edge.
+    offsetIn(bounds, point) {
+      const share = (value, from, to) => (value - from) / (to - from)
+      return {
+        x: this.element.clientWidth * (.15 + .7 * share(point.longitude, bounds.sw.longitude, bounds.ne.longitude)),
+        y: this.element.clientHeight * (.25 + .5 * share(point.latitude, bounds.ne.latitude, bounds.sw.latitude)),
+      }
+    }
+    getProjection() {
+      const { ne, sw } = this.origin
+      return {
+        fromCoordToOffset: (point) => this.offsetIn(this.origin, point),
+        fromOffsetToCoord: (offset) => {
+          const { x, y } = offset.clone()
+          return new LatLng(
+            ne.latitude + (sw.latitude - ne.latitude) * (y / this.element.clientHeight - .25) / .5,
+            sw.longitude + (ne.longitude - sw.longitude) * (x / this.element.clientWidth - .15) / .7,
+          )
+        },
+      }
+    }
+    getSize() { return { height: this.element.clientHeight, width: this.element.clientWidth } }
+    setCenter(center) {
+      const latitude = center.latitude - this.center.latitude; const longitude = center.longitude - this.center.longitude
+      if (latitude === 0 && longitude === 0) return
+      const move = (point) => new LatLng(point.latitude + latitude, point.longitude + longitude)
+      this.center = center; this.bounds = { sw: move(this.bounds.sw), ne: move(this.bounds.ne) }
+      for (const marker of this.markers) marker.place()
+      queueMicrotask(() => this.listeners.idle?.())
+    }
+    panTo(center) { this.element.dataset.pans = String(Number(this.element.dataset.pans ?? 0) + 1); this.setCenter(center) }
+    setZoom(zoom) { if (zoom === this.zoom) return; this.zoom = zoom; this.element.dataset.zoom = String(zoom); queueMicrotask(() => this.listeners.idle?.()) }
     getCenter() { return this.center }
     getZoom() { return this.zoom }
     getBounds() { return { getSW: () => this.bounds.sw, getNE: () => this.bounds.ne } }
     setTestBounds(sw, ne) {
-      this.bounds = { sw: new LatLng(sw.latitude, sw.longitude), ne: new LatLng(ne.latitude, ne.longitude) }
+      this.bounds = { sw: new LatLng(sw.latitude, sw.longitude), ne: new LatLng(ne.latitude, ne.longitude) }; this.origin = this.bounds
       this.center = new LatLng((sw.latitude + ne.latitude) / 2, (sw.longitude + ne.longitude) / 2)
       this.listeners.idle?.()
     }
@@ -38,34 +83,36 @@ const NAVER_MAP_TEST_SDK = `(() => {
     destroy() {}
   }
   class Marker {
-    setIcon(icon) {
-      const src = typeof icon === "string" ? icon : icon?.content?.querySelector("img")?.getAttribute("src") ?? ""
-      this.element.dataset.markerIcon = src
-      let image = this.element.querySelector("img[data-test-marker-icon]")
-      if (!image && src) { image = document.createElement("img"); image.dataset.testMarkerIcon = "true"; this.element.prepend(image) }
-      if (image) image.setAttribute("src", src)
-    }
     constructor(options) {
       this.map = options.map; this.element = document.createElement("button"); this.element.type = "button"
-      this.element.setAttribute("aria-label", options.title); this.element.dataset.testNaverMarker = "true"; this.setIcon(options.icon)
-      if (options.zIndex !== undefined) { this.element.dataset.markerZIndex = String(options.zIndex); this.element.style.zIndex = String(options.zIndex) }
-      this.element.dataset.latitude = String(options.position.latitude); this.element.dataset.longitude = String(options.position.longitude)
-      const position = markerPosition(options.map, options.position); this.element.style.position = "absolute"; this.element.style.left = String(position.left) + "%"
-      this.element.style.top = String(position.top) + "%"; this.element.append("핀"); options.map.element.append(this.element)
+      this.element.dataset.testNaverMarker = "true"; this.element.style.cssText = "position:absolute;padding:0;border:0;background:none"
+      options.map.element.append(this.element); options.map.markers.add(this); this.setOptions(options)
     }
     setOptions(options) {
       if (options.title !== undefined) this.element.setAttribute("aria-label", options.title)
+      if (options.zIndex !== undefined) this.element.style.zIndex = String(options.zIndex)
       if (options.icon !== undefined) this.setIcon(options.icon)
-      if (options.zIndex !== undefined) { this.element.dataset.markerZIndex = String(options.zIndex); this.element.style.zIndex = String(options.zIndex) }
-      if (options.position) { this.element.dataset.latitude = String(options.position.latitude); this.element.dataset.longitude = String(options.position.longitude); const position = markerPosition(this.map, options.position); this.element.style.left = String(position.left) + "%"; this.element.style.top = String(position.top) + "%" }
+      if (options.position !== undefined) this.position = options.position
+      this.place()
     }
-    setMap(map) { if (map === null) this.element.remove() }
+    setIcon(icon) {
+      const image = typeof icon === "string" ? document.createElement("img") : icon.content.querySelector("img")
+      if (typeof icon === "string") { image.src = icon; image.alt = ""; image.style.cssText = "display:block;width:40px;height:48px" }
+      image.dataset.testMarkerIcon = "true"; this.element.dataset.markerIcon = image.getAttribute("src")
+      this.anchor = typeof icon === "string" ? { x: 20, y: 48 } : icon.anchor
+      this.element.replaceChildren(typeof icon === "string" ? image : icon.content)
+    }
+    place() {
+      const { x, y } = this.map.offsetIn(this.map.bounds, this.position)
+      this.element.style.left = String(Math.round(x - this.anchor.x)) + "px"; this.element.style.top = String(Math.round(y - this.anchor.y)) + "px"
+    }
+    setMap(map) { if (map === null) { this.element.remove(); this.map.markers.delete(this) } }
   }
   const Event = {
     addListener(target, name, listener) { target.listeners && (target.listeners[name] = listener); if (name === "tilesloaded") queueMicrotask(listener); if (name === "click" && target.element) target.element.addEventListener("click", listener); return { target, name, listener } },
     removeListener(entry) { if (entry.target.listeners) delete entry.target.listeners[entry.name]; if (entry.name === "click" && entry.target.element) entry.target.element.removeEventListener("click", entry.listener) },
   }
-  window.naver = { maps: { LatLng, Map, Marker, Event } }
+  window.naver = { maps: { LatLng, Map, Marker, Event, Point, ZoomControlStyle: { SMALL: 2 } } }
 })()`
 
 const installMapSdk = (context: BrowserContext) =>

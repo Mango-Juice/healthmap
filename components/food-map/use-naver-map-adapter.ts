@@ -6,6 +6,7 @@ import {
   loadNaverMaps,
   type MapAdapter,
   type MapAdapterState,
+  type MapCover,
   type MapViewportSnapshot,
   subscribeToNaverMapsAuthFailure,
 } from "../../lib/map/adapter"
@@ -124,5 +125,15 @@ export function useNaverMapAdapter({ clientId, markers, onViewportChanged, view 
     [state],
   )
 
-  return { containerRef, fitPlaces, retry, state }
+  /** Shows a selected place that the cards hide, and returns how far the map moves for it. */
+  const revealPlace = (place: GeoPoint, cover: MapCover): GeoPoint | undefined =>
+    state === "ready"
+      ? adapterRef.current?.reveal(
+          place,
+          cover,
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        )
+      : undefined
+
+  return { containerRef, fitPlaces, revealPlace, retry, state }
 }

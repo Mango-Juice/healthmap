@@ -119,6 +119,35 @@ test.describe("a visitor whose location is slow", () => {
   })
 })
 
+test("keys and zoom links work on the map, and typing leaves it alone", async ({ page }) => {
+  await openMap(page)
+  const map = page.getByTestId("food-map-naver-map")
+  const zoomIn = map.getByRole("link", { name: "지도 확대" })
+  const areaSearch = page.getByRole("button", { name: "이 지역 재검색" })
+  await expect(zoomIn).toBeVisible()
+  await search(page).focus()
+  for (const key of ["+", "-", "=", "ArrowUp", "ArrowLeft"]) await page.keyboard.press(key)
+  await expect(search(page)).toHaveValue("+-=")
+  await expect(map).not.toHaveAttribute("data-zoom")
+  await expect(areaSearch).toHaveCount(0)
+
+  await map.focus()
+  await page.keyboard.press("+")
+  await expect(map).toHaveAttribute("data-zoom", "15")
+  await expect(areaSearch).toBeVisible()
+  await page.keyboard.press("-")
+  await expect(map).toHaveAttribute("data-zoom", "14")
+  await expect(areaSearch).toHaveCount(0)
+
+  await zoomIn.click()
+  await expect(map).toHaveAttribute("data-zoom", "15")
+  await expect(areaSearch).toBeVisible()
+  await zoomIn.press("Enter")
+  await expect(map).toHaveAttribute("data-zoom", "16")
+  await map.getByRole("link", { name: "지도 축소" }).press("Enter")
+  await expect(map).toHaveAttribute("data-zoom", "15")
+})
+
 test("map provider failure leaves the result list usable", async ({ page }) => {
   await page.route("https://oapi.map.naver.com/**", (route) =>
     route.fulfill({ status: 503, contentType: "text/plain", body: "unavailable" }),

@@ -27,6 +27,7 @@ import { useFoodMapViewport } from "./use-food-map-viewport"
 import { useMediaQuery } from "./use-media-query"
 import { useNaverMapAdapter } from "./use-naver-map-adapter"
 import { usePlaceSelection } from "./use-place-selection"
+import { useRevealSelectedPlace } from "./use-reveal-selected-place"
 
 /** A shorter window has no room for the consent card above the sheet, so there it floats. */
 const consentAboveSheetQuery = `${compactSheetQuery} and (min-height: 560px)`
@@ -99,7 +100,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
           latitude: place.latitude,
           longitude: place.longitude,
           onSelect: () => openPlace(place.id, "map"),
-          zIndex: isSelected ? 1000 : undefined,
+          selected: isSelected,
         }
       }),
     [catalog.results, compactMarkers, filter, openPlace, selectedId],
@@ -109,6 +110,15 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
     markers,
     onViewportChanged: viewport.onViewportChanged,
     view: viewport.view,
+  })
+  useRevealSelectedPlace({
+    allowMove: viewport.allowMove,
+    consentOpen: consent.unanswered,
+    mapReady: map.state === "ready",
+    readCover: sheet.readCover,
+    revealPlace: map.revealPlace,
+    selected: selected?.place,
+    selectedId,
   })
   const mapGesture = useFoodMapGesture({
     interact: viewport.interact,
