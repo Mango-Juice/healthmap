@@ -1,15 +1,11 @@
 import Link from "next/link"
 
-import { Icon } from "../components/ui/health-map-icons"
 import styles from "./not-found.module.css"
 
 export default function NotFound() {
   return (
     <main className={styles["page"]}>
       <section aria-labelledby="not-found-heading" className={styles["content"]}>
-        <div aria-hidden="true" className={styles["mark"]}>
-          <Icon name="leaf" className={styles["icon"]} />
-        </div>
         <p className={styles["kicker"]}>404 · 건강식 지도</p>
         <h1 id="not-found-heading">장소를 찾을 수 없어요</h1>
         <p className={styles["description"]}>

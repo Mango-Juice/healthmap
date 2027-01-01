@@ -7,11 +7,8 @@
 
 .detailBody h2 {
   margin: 0;
-  overflow-wrap: anywhere;
   font-size: var(--hm-type-heading);
-  font-weight: var(--hm-weight-action);
   line-height: var(--hm-leading-heading);
-  word-break: keep-all;
 }
 
 .detailBody h2:focus {
@@ -135,7 +132,6 @@
   font-size: var(--hm-type-caption);
   line-height: var(--hm-leading-tight);
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .placePhoto {
@@ -271,12 +267,6 @@
   .detail[data-expanded="false"] .visitActions {
     border: 0;
     padding-block-start: var(--hm-space-1);
-  }
-}
-
-@media (max-width: 240px) {
-  .visitAction {
-    word-break: keep-all;
   }
 }
 

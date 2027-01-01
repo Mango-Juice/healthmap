@@ -1,7 +1,7 @@
 .controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--hm-space-1) var(--hm-space-3) 0;
+  padding: var(--hm-space-1) var(--hm-space-4) 0;
   min-inline-size: 0;
 }
 
@@ -10,7 +10,7 @@
   background: var(--hm-surface-subtle);
   border: var(--hm-border-width) solid transparent;
   border-radius: var(--hm-radius-control);
-  box-shadow: var(--hm-shadow-control);
+  max-inline-size: var(--hm-copy-measure);
   display: flex;
   gap: var(--hm-space-2);
   min-block-size: var(--hm-control-min);
@@ -67,8 +67,12 @@
 }
 
 @media (max-width: 899px) {
+  .controls {
+    padding-inline: var(--hm-space-3);
+  }
+
   .search {
-    box-shadow: none;
+    max-inline-size: none;
     padding-inline: var(--hm-space-3);
     border-radius: var(--hm-radius-card);
   }

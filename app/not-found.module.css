@@ -12,28 +12,10 @@
 .content {
   background: var(--hm-surface);
   border: var(--hm-border-width) solid var(--hm-border);
-  border-block-start: 4px solid var(--hm-green-800);
   border-radius: var(--hm-radius-card);
   box-sizing: border-box;
   inline-size: min(100%, var(--hm-copy-measure));
   padding: var(--hm-space-12);
-}
-
-.mark {
-  align-items: center;
-  background: var(--hm-green-100);
-  border-radius: 50%;
-  color: var(--hm-green-800);
-  display: inline-flex;
-  block-size: var(--hm-empty-glyph);
-  inline-size: var(--hm-empty-glyph);
-  justify-content: center;
-  margin-block-end: var(--hm-space-6);
-}
-
-.icon {
-  block-size: var(--hm-icon-lg);
-  inline-size: var(--hm-icon-lg);
 }
 
 .kicker {
@@ -48,7 +30,6 @@
   font-size: var(--hm-type-title);
   line-height: var(--hm-leading-title);
   margin: 0 0 var(--hm-space-3);
-  word-break: keep-all;
 }
 
 .description {
@@ -57,8 +38,6 @@
   line-break: strict;
   line-height: var(--hm-leading-body);
   margin: 0 0 var(--hm-space-8);
-  overflow-wrap: break-word;
-  word-break: keep-all;
 }
 
 .description span {
