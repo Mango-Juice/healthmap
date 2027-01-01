@@ -232,7 +232,11 @@ export const createNaverMapAdapter = (
     reveal: (place: GeoPoint, cover: MapCover, animated: boolean): GeoPoint | undefined => {
       try {
         return moveAboveCards(place, cover, animated)
-      } catch {
+      } catch (error) {
+        // Only the kind, because an SDK message can hold coordinates.
+        console.error("[map] reveal_failed", {
+          kind: error instanceof Error ? error.name : "unknown",
+        })
         destination = undefined
         return undefined
       }

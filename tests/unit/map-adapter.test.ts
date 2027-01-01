@@ -317,7 +317,10 @@ describe("NAVER map adapter", () => {
 
 describe("revealing a selected place", () => {
   beforeEach(stubDocument)
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
   /** A place by its pixel position on the map. */
   const at = (x: number, y: number) => ({
@@ -360,11 +363,13 @@ describe("revealing a selected place", () => {
   it.each(["getProjection", "panTo"] as const)(
     "leaves the map alone when %s fails, and reveals the next place",
     (broken) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
       const { adapter, map } = createAdapter()
       vi.spyOn(map, broken).mockImplementationOnce(() => {
-        throw new Error("The SDK is not ready")
+        throw new TypeError("No projection at 37.5,127.5")
       })
       expect(adapter.reveal(at(100, 450), COVER, true)).toBeUndefined()
+      expect(log).toHaveBeenCalledExactlyOnceWith("[map] reveal_failed", { kind: "TypeError" })
       expect(adapter.reveal(at(100, 450), COVER, true)?.latitude).toBeCloseTo(
         -122 * DEGREES_PER_PIXEL,
         8,
