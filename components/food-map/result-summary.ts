@@ -6,7 +6,7 @@
  * - partial: some of the places found are shown, and only those have a pin
  * - complete: every place found is shown
  */
-export type ResultState = "loading" | "failed" | "empty" | "partial" | "complete"
+type ResultState = "loading" | "failed" | "empty" | "partial" | "complete"
 
 export type ResultSummary = { readonly state: ResultState; readonly label: string }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { type ComponentProps, type SubmitEvent, useEffect, useRef, useState } from "react"
+import { type SubmitEvent, useRef, useState } from "react"
 import { z } from "zod"
 import { type Suggestion, SuggestionSchema } from "../../lib/suggestions/contracts"
 import { Icon } from "../ui/health-map-icons"
@@ -14,11 +14,13 @@ const SuggestionReplySchema = z.strictObject({ state: z.enum(["queued", "duplica
 const FIELD_NAMES = ["placeUrl", "text", "evidenceUrl"] as const
 type FieldName = (typeof FIELD_NAMES)[number]
 const LINK_ERROR = "https://로 시작하는 링크를 붙여주세요."
-const TEXT_ERROR = "10자 이상 적어주세요."
+const FIELD_ERRORS: Record<FieldName, string> = {
+  placeUrl: LINK_ERROR,
+  text: "10자 이상 적어주세요.",
+  evidenceUrl: LINK_ERROR,
+}
 
-type Outcome = Pick<ComponentProps<typeof StatusAlert>, "description" | "title" | "tone">
-
-const ACCEPTED = {
+const OUTCOMES = {
   queued: {
     tone: "success",
     title: "제안을 접수했어요",
@@ -29,17 +31,20 @@ const ACCEPTED = {
     title: "이미 접수된 제안이에요",
     description: "검토를 기다려 주세요.",
   },
-} as const satisfies Record<string, Outcome>
-const FAILED: Outcome = {
-  tone: "error",
-  title: "접수하지 못했어요",
-  description: "입력 내용은 그대로 있어요. 잠시 후 다시 보내주세요.",
-}
-const LIMITED: Outcome = {
-  tone: "error",
-  title: "오늘은 더 보낼 수 없어요",
-  description: "하루에 받을 수 있는 제안이 다 찼어요. 내일 다시 보내주세요.",
-}
+  limited: {
+    tone: "error",
+    title: "오늘은 더 보낼 수 없어요",
+    description: "하루에 받을 수 있는 제안이 다 찼어요. 내일 다시 보내주세요.",
+  },
+  failed: {
+    tone: "error",
+    title: "접수하지 못했어요",
+    description: "입력 내용은 그대로 있어요. 잠시 후 다시 보내주세요.",
+  },
+} as const
+
+const showInView = (element: HTMLElement | null): void =>
+  element?.scrollIntoView({ block: "nearest" })
 
 type Properties = {
   readonly placeUrl: string
@@ -51,17 +56,12 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
   const [kind, setKind] = useState<Suggestion["kind"]>(placeUrl ? "menu_correction" : "place_add")
   const [textLength, setTextLength] = useState(0)
   const [placeLink, setPlaceLink] = useState(context ? "" : placeUrl)
-  const [outcome, setOutcome] = useState<Outcome>()
+  const [outcome, setOutcome] = useState<keyof typeof OUTCOMES>()
   const [invalid, setInvalid] = useState<readonly FieldName[]>([])
   const [busy, setBusy] = useState(false)
   const requestId = useRef<string | null>(null)
   const previousPayload = useRef("")
-  const outcomeRef = useRef<HTMLDivElement>(null)
   const linkedPlace = kind === "menu_correction" && context !== undefined
-
-  useEffect(() => {
-    if (outcome) outcomeRef.current?.scrollIntoView({ block: "nearest" })
-  }, [outcome])
 
   /** Marks a wrong field until its content changes. */
   const describeField = (name: FieldName, helpId: string) => {
@@ -73,6 +73,12 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
   }
   const clearError = (name: FieldName): void =>
     setInvalid((current) => current.filter((candidate) => candidate !== name))
+  const renderError = (name: FieldName) =>
+    invalid.includes(name) ? (
+      <p className={styles["error"]} id={`${name}-error`}>
+        {FIELD_ERRORS[name]}
+      </p>
+    ) : null
 
   const submit = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -99,7 +105,7 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
       const field = wrong[0] && form.elements.namedItem(wrong[0])
       // The link of an already chosen place has no visible field to correct.
       if (field instanceof HTMLElement && field.getAttribute("type") !== "hidden") field.focus()
-      else setOutcome(FAILED)
+      else setOutcome("failed")
       return
     }
     setInvalid([])
@@ -113,14 +119,14 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
       })
       if (response.status === 429) {
-        setOutcome(LIMITED)
+        setOutcome("limited")
         return
       }
       if (!response.ok) throw new Error(`Suggestion request failed: ${response.status}`)
       const { state } = SuggestionReplySchema.parse(await response.json())
-      setOutcome(ACCEPTED[state])
+      setOutcome(state)
     } catch {
-      setOutcome(FAILED)
+      setOutcome("failed")
     } finally {
       setBusy(false)
     }
@@ -180,9 +186,7 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
             {...describeField("placeUrl", "suggest-place-help")}
             required
           />
-          {invalid.includes("placeUrl") ? (
-            <FieldError message={LINK_ERROR} name="placeUrl" />
-          ) : null}
+          {renderError("placeUrl")}
           <p className={styles["help"]} id="suggest-place-help">
             지도나 공식 매장 페이지의 링크를 붙여주세요.
           </p>
@@ -208,7 +212,7 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
           }
           {...describeField("text", "suggestion-guidance")}
         />
-        {invalid.includes("text") ? <FieldError message={TEXT_ERROR} name="text" /> : null}
+        {renderError("text")}
         <div className={styles["fieldFoot"]}>
           <p className={styles["help"]} id="suggestion-guidance">
             10자 이상 적어주세요. 개인 연락처는 남기지 마세요.
@@ -228,16 +232,14 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
           {...describeField("evidenceUrl", "suggest-evidence-help")}
           required
         />
-        {invalid.includes("evidenceUrl") ? (
-          <FieldError message={LINK_ERROR} name="evidenceUrl" />
-        ) : null}
+        {renderError("evidenceUrl")}
         <p className={styles["help"]} id="suggest-evidence-help">
           메뉴판이나 공식 메뉴처럼 내용을 확인할 수 있는 공개 페이지를 남겨주세요.
         </p>
       </div>
       {outcome ? (
-        <div ref={outcomeRef}>
-          <StatusAlert {...outcome} />
+        <div ref={showInView}>
+          <StatusAlert {...OUTCOMES[outcome]} />
         </div>
       ) : null}
       <div className={styles["submitRow"]}>
@@ -247,13 +249,5 @@ export function SuggestionForm({ placeUrl, context, accepting }: Properties) {
         </ActionButton>
       </div>
     </form>
-  )
-}
-
-function FieldError({ message, name }: { readonly message: string; readonly name: FieldName }) {
-  return (
-    <p className={styles["error"]} id={`${name}-error`}>
-      {message}
-    </p>
   )
 }
