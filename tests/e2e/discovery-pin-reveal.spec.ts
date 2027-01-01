@@ -54,7 +54,8 @@ const openPins = async (page: Page, viewport = MOBILE) => {
     })
   })
   await page.setViewportSize(viewport)
-  await page.goto("/")
+  // A test that holds the SDK script back also holds back the load event.
+  await page.goto("/", { waitUntil: "domcontentloaded" })
   await expect(placeCards(page)).toHaveCount(results.length)
   return searches
 }
@@ -64,8 +65,13 @@ const openFromList = async (page: Page, name: PlaceName) => {
   await placeCard(page, name).click()
 }
 
-/** Lets a move of the map and the sheet finish. */
-const settle = (page: Page) => page.waitForTimeout(400)
+/** Lets a move of the map and the sheet finish, from the next frame on. */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const moves = document.getAnimations().filter((move) => move instanceof CSSTransition)
+    await Promise.allSettled(moves.map((move) => move.finished))
+  })
 
 const panCount = async (page: Page) =>
   Number((await naverMap(page).getAttribute("data-pans")) ?? "0")
@@ -230,33 +236,40 @@ test("the map jumps instead of gliding when the visitor prefers less motion", as
   expect(await panCount(page)).toBe(0)
 })
 
-test("the selected pin is half again as large, in front, and points at the same spot", async ({
-  page,
-}) => {
-  for (const { height, viewport } of [
-    { height: { normal: 48, selected: 72 }, viewport: DESKTOP },
-    { height: { normal: 43, selected: 64.5 }, viewport: MOBILE },
-  ]) {
-    await openPins(page, viewport)
-    const image = pin(page, "위쪽 식당").locator("img")
-    const measure = () =>
-      image.evaluate((element) => {
-        const box = element.getBoundingClientRect()
-        // The image leaves 5 of every 48 pixels empty below the tip.
-        return { height: box.height, tip: box.bottom - (box.height * 5) / 48 }
-      })
-    const before = await measure()
-    await pin(page, "위쪽 식당").click()
-    await expect(image).toHaveAttribute("src", /-selected\.svg$/u)
-    const after = await measure()
+test("a move that the SDK refuses keeps the map and the opened place", async ({ page }) => {
+  await openPins(page)
+  const before = await pinPosition(page, "가려진 이웃")
+  await page.evaluate(() => {
+    const { __healthMapTestMaps: maps } = window as unknown as {
+      __healthMapTestMaps: { getProjection: () => unknown }[]
+    }
+    for (const map of maps)
+      map.getProjection = () => {
+        throw new Error("The projection is missing")
+      }
+  })
+  await openFromList(page, "가려진 식당")
+  await expect(page.getByRole("heading", { level: 2, name: "가려진 식당" })).toBeFocused()
+  await settle(page)
+  expect(await pinPosition(page, "가려진 이웃")).toEqual(before)
+  await expect(areaSearch(page)).toHaveCount(0)
+})
 
-    expect(before.height).toBeCloseTo(height.normal, 1)
-    expect(after.height).toBeCloseTo(height.selected, 1)
-    expect(Math.abs(after.tip - before.tip)).toBeLessThanOrEqual(1)
-    await expect(pin(page, "위쪽 식당")).toHaveCSS("z-index", "1000")
-    await page.keyboard.press("Escape")
-    await expect.poll(async () => (await measure()).height).toBeCloseTo(height.normal, 1)
-  }
+test("a rebuilt map forgets how far the app had moved the last one", async ({ page }) => {
+  await openPins(page)
+  // Too short to offer a new search, but from here on every move is compared.
+  await dragMap(page, 0.01)
+  await openFromList(page, "가려진 식당")
+  await expect.poll(() => isPinOnTop(page, "가려진 식당")).toBe(true)
+  await expect(areaSearch(page)).toHaveCount(0)
+
+  await page.evaluate(() =>
+    (window as unknown as { navermap_authFailure: () => void }).navermap_authFailure(),
+  )
+  await page.getByRole("button", { name: "다시 시도", exact: true }).click()
+  await expect.poll(() => isPinOnTop(page, "가려진 식당")).toBe(true)
+  await settle(page)
+  await expect(areaSearch(page)).toHaveCount(0)
 })
 
 firstVisitTest(

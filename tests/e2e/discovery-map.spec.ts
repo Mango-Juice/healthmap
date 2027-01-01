@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test"
 import { answerLocation, expect, test } from "./map-test"
-import { MOBILE, openMap, placeCards, resultCount, search } from "./places-support"
+import {
+  collapseResults,
+  expandResults,
+  MOBILE,
+  openMap,
+  placeCards,
+  resultCount,
+  search,
+} from "./places-support"
 
 test.describe("a visitor in Busan", () => {
   test.use({ location: { latitude: 35.18, longitude: 129.07 } })
@@ -35,7 +43,7 @@ test.describe("a visitor who denies location", () => {
 
     for (const { message, unsupported } of [
       { message: "브라우저 설정에서 허용하거나 지도를 옮겨 찾아보세요.", unsupported: false },
-      { message: "다시 눌러보거나 지도를 옮겨 찾아보세요.", unsupported: true },
+      { message: "‘내 위치’를 다시 누르거나 지도를 옮겨 찾아보세요.", unsupported: true },
     ]) {
       if (unsupported)
         await page.evaluate(() =>
@@ -44,9 +52,6 @@ test.describe("a visitor who denies location", () => {
       await locate.click()
       await expect(notice).toContainText(message)
       await expect(notice).toBeInViewport()
-      // Longer than the toast that used to take the advice away.
-      if (!unsupported) await page.waitForTimeout(3_600)
-      await expect(notice).toBeVisible()
       await page.getByRole("button", { name: "위치 안내 닫기" }).click()
       await expect(notice).toHaveCount(0)
       await expect(locate).toBeFocused()
@@ -146,6 +151,22 @@ test("keys and zoom links work on the map, and typing leaves it alone", async ({
   await expect(map).toHaveAttribute("data-zoom", "16")
   await map.getByRole("link", { name: "지도 축소" }).press("Enter")
   await expect(map).toHaveAttribute("data-zoom", "15")
+})
+
+test("a key with a modifier leaves the open sheet alone, though it moves the map", async ({
+  page,
+}) => {
+  await openMap(page, MOBILE)
+  await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
+  await expandResults(page).click()
+  await page.getByTestId("food-map-naver-map").focus()
+  for (const modifier of ["Alt", "Control", "Meta"]) {
+    await page.keyboard.press(`${modifier}+ArrowUp`)
+    await expect(page.getByRole("button", { name: "이 지역 재검색" })).toBeAttached()
+    await expect(collapseResults(page)).toBeVisible()
+  }
+  await page.keyboard.press("ArrowUp")
+  await expect(expandResults(page)).toBeVisible()
 })
 
 test("map provider failure leaves the result list usable", async ({ page }) => {

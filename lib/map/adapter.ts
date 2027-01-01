@@ -99,6 +99,13 @@ export type MapCover = {
   readonly clearTop: number
 }
 
+/** Together with one of these, a key belongs to the browser or the system. */
+export const hasCommandKey = ({
+  altKey,
+  ctrlKey,
+  metaKey,
+}: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey">): boolean => altKey || ctrlKey || metaKey
+
 const ZOOM_STEPS: Readonly<Record<string, number>> = { "+": 1, "=": 1, "-": -1 }
 const REVEAL_GAP = 12
 const REVEAL_DURATION_MS = 240
@@ -175,10 +182,35 @@ export const createNaverMapAdapter = (
     // The SDK sends keys only while the map has focus, and moves the map by arrow key itself.
     maps.Event.addListener(map, "keydown", ({ keyboardEvent }) => {
       const step = ZOOM_STEPS[keyboardEvent.key]
-      if (step === undefined || keyboardEvent.ctrlKey || keyboardEvent.metaKey) return
+      if (step === undefined || hasCommandKey(keyboardEvent)) return
       map.setZoom(map.getZoom() + step, true)
     }),
   ]
+  const moveAboveCards = (
+    place: GeoPoint,
+    cover: MapCover,
+    animated: boolean,
+  ): GeoPoint | undefined => {
+    const projection = map.getProjection()
+    const size = map.getSize()
+    const pin = projection.fromCoordToOffset(toLatLng(place))
+    const start = destination ?? map.getCenter()
+    const center = projection.fromCoordToOffset(start)
+    const x = pin.x - center.x + size.width / 2
+    const y = pin.y - center.y + size.height / 2
+    const target = cover.clearTop - REVEAL_GAP
+    const hidden = y > cover.top && y - SELECTED_PIN_HEIGHT < size.height
+    const fits = target >= SELECTED_PIN_HEIGHT
+    if (!hidden || !fits || x < 0 || x > size.width) return undefined
+    const next = projection.fromOffsetToCoord(new maps.Point(center.x, center.y + y - target))
+    destination = next
+    if (animated) map.panTo(next, { duration: REVEAL_DURATION_MS })
+    else map.setCenter(next)
+    return {
+      latitude: next.lat() - start.lat(),
+      longitude: next.lng() - start.lng(),
+    }
+  }
   return {
     /** After an authorization failure the SDK can no longer remove its own listeners. */
     destroy: (nativeListenersAreValid = true): void => {
@@ -194,27 +226,15 @@ export const createNaverMapAdapter = (
     },
     /**
      * Moves the map up just far enough to show a selected place that the cards hide. Returns how
-     * far the center moves, or nothing when the map stays.
+     * far the center moves, or nothing when the map stays. A failure leaves the map as it is,
+     * because the place itself is already open.
      */
     reveal: (place: GeoPoint, cover: MapCover, animated: boolean): GeoPoint | undefined => {
-      const projection = map.getProjection()
-      const size = map.getSize()
-      const pin = projection.fromCoordToOffset(toLatLng(place))
-      const start = destination ?? map.getCenter()
-      const center = projection.fromCoordToOffset(start)
-      const x = pin.x - center.x + size.width / 2
-      const y = pin.y - center.y + size.height / 2
-      const target = cover.clearTop - REVEAL_GAP
-      const hidden = y > cover.top && y - SELECTED_PIN_HEIGHT < size.height
-      const fits = target >= SELECTED_PIN_HEIGHT
-      if (!hidden || !fits || x < 0 || x > size.width) return undefined
-      const next = projection.fromOffsetToCoord(new maps.Point(center.x, center.y + y - target))
-      destination = next
-      if (animated) map.panTo(next, { duration: REVEAL_DURATION_MS })
-      else map.setCenter(next)
-      return {
-        latitude: next.lat() - start.lat(),
-        longitude: next.lng() - start.lng(),
+      try {
+        return moveAboveCards(place, cover, animated)
+      } catch {
+        destination = undefined
+        return undefined
       }
     },
     syncMarkers: (specs: readonly MapMarkerSpec[]): void => markers.sync(specs),

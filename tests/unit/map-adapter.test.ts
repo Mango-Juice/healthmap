@@ -19,7 +19,12 @@ const SPEC = {
   selected: false,
 }
 
-type Key = { readonly key: string; readonly ctrlKey?: boolean; readonly metaKey?: boolean }
+type Key = {
+  readonly key: string
+  readonly altKey?: boolean
+  readonly ctrlKey?: boolean
+  readonly metaKey?: boolean
+}
 type Listener = {
   readonly name: string
   readonly listener: (event?: { readonly keyboardEvent: Key }) => void
@@ -284,6 +289,7 @@ describe("NAVER map adapter", () => {
   it.each([
     { key: "+", ctrlKey: true },
     { key: "-", metaKey: true },
+    { key: "=", altKey: true },
     { key: "a" },
     { key: "ArrowUp" },
   ])("leaves %o to the browser or the SDK", (key) => {
@@ -350,6 +356,21 @@ describe("revealing a selected place", () => {
     expect(adapter.reveal(place, cover, true)).toBeUndefined()
     expect(map.panTo).not.toHaveBeenCalled()
   })
+
+  it.each(["getProjection", "panTo"] as const)(
+    "leaves the map alone when %s fails, and reveals the next place",
+    (broken) => {
+      const { adapter, map } = createAdapter()
+      vi.spyOn(map, broken).mockImplementationOnce(() => {
+        throw new Error("The SDK is not ready")
+      })
+      expect(adapter.reveal(at(100, 450), COVER, true)).toBeUndefined()
+      expect(adapter.reveal(at(100, 450), COVER, true)?.latitude).toBeCloseTo(
+        -122 * DEGREES_PER_PIXEL,
+        8,
+      )
+    },
+  )
 
   it("measures a second place from where a running move will end", () => {
     const { adapter, fire, map } = createAdapter()

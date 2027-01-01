@@ -37,7 +37,7 @@ const LOCATION_NOTICES = {
   available: undefined,
   denied: "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하거나 지도를 옮겨 찾아보세요.",
   requesting: undefined,
-  unavailable: "위치를 확인하지 못했어요. 다시 눌러보거나 지도를 옮겨 찾아보세요.",
+  unavailable: "위치를 확인하지 못했어요. ‘내 위치’를 다시 누르거나 지도를 옮겨 찾아보세요.",
 } as const
 
 export function FoodMap({ clientId }: { readonly clientId: string | undefined }) {
@@ -112,20 +112,19 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
     view: viewport.view,
   })
   useRevealSelectedPlace({
-    allowMove: viewport.allowMove,
     consentOpen: consent.unanswered,
+    forgetAppMoves: viewport.forgetAppMoves,
     mapReady: map.state === "ready",
     readCover: sheet.readCover,
     revealPlace: map.revealPlace,
     selected: selected?.place,
     selectedId,
+    shiftRequestedView: viewport.shiftRequestedView,
   })
   const mapGesture = useFoodMapGesture({
+    collapseSheet: () => setTrayExpanded(false),
     interact: viewport.interact,
-    move: () => {
-      viewport.markUserMovement()
-      setTrayExpanded(false)
-    },
+    markUserMovement: viewport.markUserMovement,
   })
   const outsideRegions = catalog.regions?.regions ?? []
   const recovery = useAreaRecovery({

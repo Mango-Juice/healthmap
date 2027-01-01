@@ -1,14 +1,22 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useRef } from "react"
+import { hasCommandKey } from "../../lib/map/adapter"
 
 type Actions = {
+  readonly collapseSheet: () => void
   readonly interact: () => void
-  readonly move: () => void
+  readonly markUserMovement: () => void
 }
+
+const MAP_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "-", "="]
 
 /** The only links on the map are NAVER's own, such as its zoom buttons. */
 const findLink = (target: EventTarget) => target instanceof Element && target.closest("a")
 
-export function useFoodMapGesture({ interact, move }: Actions) {
+export function useFoodMapGesture({ collapseSheet, interact, markUserMovement }: Actions) {
+  const move = () => {
+    markUserMovement()
+    collapseSheet()
+  }
   const start = useRef<{ readonly x: number; readonly y: number }>(undefined)
   const onPointerDownCapture = (event: PointerEvent<HTMLDivElement>) => {
     if (findLink(event.target)) move()
@@ -28,8 +36,10 @@ export function useFoodMapGesture({ interact, move }: Actions) {
     start.current = undefined
   }
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "-", "="].includes(event.key))
-      move()
+    if (!MAP_KEYS.includes(event.key)) return
+    // The SDK moves the map by arrow key even then, so a new search still has to be offered.
+    if (hasCommandKey(event)) markUserMovement()
+    else move()
   }
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
     const link = findLink(event.target)
