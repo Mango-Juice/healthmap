@@ -101,7 +101,7 @@
   min-inline-size: 0;
   min-block-size: var(--hm-control-min);
   padding: var(--hm-space-2) var(--hm-space-3);
-  border: var(--hm-border-width) solid var(--hm-border-strong);
+  border: var(--hm-border-width) solid var(--hm-border-control);
   border-radius: var(--hm-radius-card);
   background: var(--hm-surface);
   color: inherit;
@@ -114,6 +114,17 @@
 
 .field textarea {
   resize: vertical;
+}
+
+.field :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--hm-error);
+}
+
+.error {
+  margin: 0;
+  color: var(--hm-error);
+  font-size: var(--hm-type-label);
+  line-height: var(--hm-leading-tight);
 }
 
 .help,

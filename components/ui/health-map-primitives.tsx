@@ -15,6 +15,7 @@ export function ActionButton({
   disabled = false,
   leadingIcon,
   loading = false,
+  onClick,
   type = "button",
   variant,
   ...buttonProperties
@@ -23,8 +24,11 @@ export function ActionButton({
     <button
       {...buttonProperties}
       aria-busy={loading || undefined}
+      // Not "disabled", which would drop keyboard focus while the action runs.
+      aria-disabled={loading || undefined}
       className={`${styles["actionButton"]} ${styles[variant]}`}
-      disabled={disabled || loading}
+      disabled={disabled}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
       type={type}
     >
       <span className={styles["buttonContent"]}>
@@ -38,7 +42,7 @@ export function ActionButton({
 type StatusAlertProperties = {
   readonly description: ReactNode
   readonly title: string
-  readonly tone: "info" | "error"
+  readonly tone: "success" | "error"
 }
 
 export function StatusAlert({ description, title, tone }: StatusAlertProperties) {
@@ -47,11 +51,10 @@ export function StatusAlert({ description, title, tone }: StatusAlertProperties)
       className={`${feedbackStyles["alert"]} ${feedbackStyles[tone]}`}
       role={tone === "error" ? "alert" : "status"}
     >
-      {tone === "error" ? (
-        <Icon name="alert-triangle" className={feedbackStyles["alertIcon"]} />
-      ) : (
-        <Icon name="map-pin" className={feedbackStyles["alertIcon"]} />
-      )}
+      <Icon
+        name={tone === "error" ? "alert-triangle" : "circle-check"}
+        className={feedbackStyles["alertIcon"]}
+      />
       <div className={feedbackStyles["alertCopy"]}>
         <strong>{title}</strong>
         <span>{description}</span>

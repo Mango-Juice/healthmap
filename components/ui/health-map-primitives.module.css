@@ -22,7 +22,7 @@
     transform var(--hm-motion-press) var(--hm-ease-out);
 }
 
-.actionButton:disabled {
+.actionButton:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: var(--hm-disabled-opacity);
 }
@@ -32,7 +32,7 @@
   outline-offset: var(--hm-focus-ring);
 }
 
-.actionButton:active:not(:disabled) {
+.actionButton:active:not(:disabled, [aria-disabled="true"]) {
   filter: brightness(var(--hm-active-brightness));
 }
 
@@ -54,7 +54,7 @@
   color: var(--hm-surface);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--hm-green-600);
 }
 
@@ -64,7 +64,7 @@
   color: var(--hm-green-950);
 }
 
-.secondary:hover:not(:disabled) {
+.secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--hm-green-100);
 }
 
@@ -83,7 +83,7 @@
     transition: none;
   }
 
-  .actionButton:active:not(:disabled) {
+  .actionButton:active:not(:disabled, [aria-disabled="true"]) {
     filter: none;
   }
 
