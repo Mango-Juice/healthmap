@@ -242,6 +242,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
                 />
               ) : (
                 <FoodMapResults
+                  focusResults={recovery.focusResults}
                   headingRef={recovery.resultsHeading}
                   scrollRef={resultsScroll}
                   sortBasis={catalog.sortBasis}

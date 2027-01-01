@@ -98,6 +98,52 @@ test("loading more keeps the count honest and the keyboard in place", async ({ p
   await expect(placeCards(page).nth(1)).toBeFocused()
 })
 
+test("a failed next page and its retry keep focus on the same button", async ({ page }) => {
+  await paginateCatalog(page)
+  let failing = true
+  const answer = createGate()
+  await routeCatalog(page, "places", async (route, params) => {
+    if (params.has("cursor")) return failing ? unavailable(route) : route.fallback()
+    if (!failing) await answer.opened
+    return route.fallback()
+  })
+  await openMap(page)
+  await page.getByRole("button", { name: "장소 더 보기" }).press("Enter")
+  await expect(page.getByText("다음 장소를 불러오지 못했어요.")).toBeVisible()
+  await expect(retryPlaces(page)).toBeFocused()
+
+  failing = false
+  await retryPlaces(page).press("Enter")
+  await expect(page.getByRole("button", { name: "불러오는 중" })).toBeFocused()
+  answer.open()
+  await expect(page.getByRole("button", { name: "장소 더 보기" })).toBeFocused()
+  await expect(placeCards(page)).toHaveCount(1)
+})
+
+for (const { layout, viewport } of [
+  { layout: "desktop", viewport: DESKTOP },
+  { layout: "phone", viewport: MOBILE },
+])
+  test(`retrying an empty ${layout} list moves focus to what stays`, async ({ page }) => {
+    let failing = true
+    await routeCatalog(page, "places", (route) => (failing ? unavailable(route) : route.continue()))
+    await page.setViewportSize(viewport)
+    await page.goto("/")
+    if (viewport === MOBILE) {
+      await expect(expandResults(page)).toHaveText("불러오지 못했어요")
+      await expandResults(page).click()
+    }
+    await expect(retryPlaces(page)).toBeVisible()
+    failing = false
+    await retryPlaces(page).press("Enter")
+    await expect(placeCards(page).first()).toBeVisible()
+    await expect(
+      viewport === MOBILE
+        ? collapseResults(page)
+        : page.getByRole("heading", { name: "검색 결과", exact: true }),
+    ).toBeFocused()
+  })
+
 test("a place request that never answers becomes a retryable error", async ({ page }) => {
   test.setTimeout(20_000)
   await routeCatalog(page, "places", () => new Promise(() => undefined))

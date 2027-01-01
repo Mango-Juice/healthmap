@@ -15,6 +15,8 @@ type Properties = Omit<ResultCardProperties, "result"> & {
   readonly results: readonly DiscoveryPlaceResultDto[]
   /** Shown when the search succeeded without a match. */
   readonly whenEmpty: ReactNode
+  /** Takes the focus of a button that is about to go. */
+  readonly focusResults: () => void
   readonly headingRef: RefObject<HTMLHeadingElement | null>
   readonly scrollRef: RefObject<HTMLElement | null>
 }
@@ -30,6 +32,7 @@ export function FoodMapResults({
   onSelect,
   results,
   whenEmpty,
+  focusResults,
   headingRef,
   scrollRef,
 }: Properties) {
@@ -43,6 +46,12 @@ export function FoodMapResults({
     if (!onLoadMore && document.activeElement === document.body)
       listRef.current?.querySelectorAll("button")[from]?.focus()
   }, [onLoadMore, results])
+
+  const moreLabel = failed ? "장소 다시 불러오기" : "장소 더 보기"
+  const loadMore = (): void => {
+    loadMoreFrom.current = results.length
+    onLoadMore?.()
+  }
 
   const renderBody = (): ReactNode => {
     if (results.length > 0)
@@ -63,7 +72,13 @@ export function FoodMapResults({
       return (
         <div className={styles["empty"]} role="alert">
           <strong>장소를 불러오지 못했어요.</strong>
-          <ActionButton onClick={onRetry} variant="secondary">
+          <ActionButton
+            onClick={() => {
+              focusResults()
+              onRetry()
+            }}
+            variant="secondary"
+          >
             장소 다시 불러오기
           </ActionButton>
         </div>
@@ -90,27 +105,14 @@ export function FoodMapResults({
         </div>
       </header>
       {renderBody()}
-      {failed && results.length > 0 ? (
-        <div className={styles["pagination"]} role="alert">
-          <span>다음 장소를 불러오지 못했어요.</span>
-          <ActionButton onClick={onRetry} variant="secondary">
-            장소 다시 불러오기
-          </ActionButton>
-        </div>
-      ) : null}
-      {onLoadMore && !failed ? (
+      {onLoadMore ? (
         <div className={styles["pagination"]}>
-          <ActionButton
-            loading={loading}
-            onClick={() => {
-              loadMoreFrom.current = results.length
-              onLoadMore()
-            }}
-            variant="secondary"
-          >
-            {loading ? "불러오는 중" : "장소 더 보기"}
+          {failed ? <span role="alert">다음 장소를 불러오지 못했어요.</span> : null}
+          {/* One button for both, so that it keeps focus when loading fails or starts again. */}
+          <ActionButton loading={loading} onClick={failed ? onRetry : loadMore} variant="secondary">
+            {loading ? "불러오는 중" : moreLabel}
           </ActionButton>
-          <span>{summary.label} 표시</span>
+          {failed ? null : <span>{summary.label} 표시</span>}
         </div>
       ) : null}
     </section>
