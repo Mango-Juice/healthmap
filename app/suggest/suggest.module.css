@@ -2,8 +2,6 @@
   min-block-size: var(--hm-viewport-block);
   color: var(--hm-ink);
   background: var(--hm-canvas);
-  overflow-wrap: anywhere;
-  word-break: keep-all;
 }
 
 .container {
@@ -86,7 +84,6 @@
   margin: 0 0 var(--hm-space-4);
   font-size: var(--hm-type-title);
   line-height: var(--hm-leading-title);
-  font-weight: var(--hm-weight-action);
 }
 
 .intro p {

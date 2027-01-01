@@ -4,6 +4,7 @@ import type { MapViewportSnapshot } from "../../lib/map/adapter"
 
 const START_VIEW: MapView = { latitude: 37.57, longitude: 126.979, zoom: 14 }
 const NATIONAL_VIEW: MapView = { latitude: 36.3, longitude: 127.8, zoom: 7 }
+const NO_SHIFT: GeoPoint = { latitude: 0, longitude: 0 }
 /** Share of the visible span the map may drift before a new search is offered. */
 const MOVEMENT_TOLERANCE = 0.08
 
@@ -34,6 +35,8 @@ export function useFoodMapViewport(point: GeoPoint | undefined) {
   const followLocation = useRef(true)
   const userMoved = useRef(false)
   const requestedView = useRef(view)
+  /** How far the app itself has moved the map away from the requested view. */
+  const appShift = useRef(NO_SHIFT)
   const currentViewport = useRef<MapViewportSnapshot>(undefined)
 
   const interact = useCallback(() => {
@@ -41,6 +44,7 @@ export function useFoodMapViewport(point: GeoPoint | undefined) {
   }, [])
   const settle = useCallback((next: MapView) => {
     requestedView.current = next
+    appShift.current = NO_SHIFT
     userMoved.current = false
     setPending(false)
   }, [])
@@ -60,7 +64,8 @@ export function useFoodMapViewport(point: GeoPoint | undefined) {
     const expected = requestedView.current
     const span = spanOf(snapshot.bounds)
     const moved = (axis: keyof GeoPoint) =>
-      Math.abs(snapshot.view[axis] - expected[axis]) > span[axis] * MOVEMENT_TOLERANCE
+      Math.abs(snapshot.view[axis] - expected[axis] - appShift.current[axis]) >
+      span[axis] * MOVEMENT_TOLERANCE
     setPending(snapshot.view.zoom !== expected.zoom || moved("latitude") || moved("longitude"))
   }, [])
 
@@ -74,6 +79,17 @@ export function useFoodMapViewport(point: GeoPoint | undefined) {
     markUserMovement: () => {
       interact()
       userMoved.current = true
+    },
+    /** Keeps a move that the app makes from looking like a search of a new area. */
+    shiftRequestedView: ({ latitude, longitude }: GeoPoint) => {
+      appShift.current = {
+        latitude: appShift.current.latitude + latitude,
+        longitude: appShift.current.longitude + longitude,
+      }
+    },
+    /** A new map starts at the requested view again. */
+    forgetAppMoves: () => {
+      appShift.current = NO_SHIFT
     },
     requestLocation: () => {
       followLocation.current = true

@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test"
 import { answerLocation, expect, test } from "./map-test"
-import { MOBILE, openMap, placeCards, resultCount, search } from "./places-support"
+import {
+  collapseResults,
+  expandResults,
+  MOBILE,
+  openMap,
+  placeCards,
+  resultCount,
+  search,
+} from "./places-support"
 
 test.describe("a visitor in Busan", () => {
   test.use({ location: { latitude: 35.18, longitude: 129.07 } })
@@ -25,33 +33,29 @@ test.describe("a visitor in Busan", () => {
 test.describe("a visitor who denies location", () => {
   test.use({ location: "denied" })
 
-  test("each failed location retry shows a bottom toast that expires", async ({ page }) => {
+  test("a requested location that fails says what to do until it is closed", async ({ page }) => {
     await page.setViewportSize(MOBILE)
     await page.goto("/")
     const locate = page.getByRole("button", { name: "내 위치", exact: true })
-    const notice = page.getByText("위치를 확인하지 못했어요.", { exact: true })
+    const notice = page.getByTestId("food-map-dock").getByRole("alert")
     await expect(locate).toBeEnabled()
-    await expect(notice).toBeHidden()
+    await expect(notice).toHaveCount(0)
 
-    for (const attempt of ["denied", "unsupported"]) {
-      if (attempt === "unsupported")
+    for (const { message, unsupported } of [
+      { message: "브라우저 설정에서 허용하거나 지도를 옮겨 찾아보세요.", unsupported: false },
+      { message: "‘내 위치’를 다시 누르거나 지도를 옮겨 찾아보세요.", unsupported: true },
+    ]) {
+      if (unsupported)
         await page.evaluate(() =>
           Object.defineProperty(navigator, "geolocation", { value: undefined }),
         )
       await locate.click()
-      await expect(notice).toBeVisible()
-      expect((await notice.boundingBox())?.y).toBeGreaterThan(MOBILE.height / 2)
-      await expect(notice).toBeHidden({ timeout: 4_000 })
-      await expect(locate).toBeEnabled()
-      await expect(page.getByTestId("food-map-stage")).toHaveAttribute(
-        "data-adapter-state",
-        "ready",
-      )
+      await expect(notice).toContainText(message)
+      await expect(notice).toBeInViewport()
+      await page.getByRole("button", { name: "위치 안내 닫기" }).click()
+      await expect(notice).toHaveCount(0)
+      await expect(locate).toBeFocused()
     }
-
-    await search(page).fill("존재하지않는가게gps회귀검증")
-    await expect(page.getByTestId("food-map-empty-toast")).toBeVisible()
-    await expect(notice).toBeHidden()
   })
 })
 
@@ -81,12 +85,26 @@ test.describe("a visitor whose location is slow", () => {
     const souths = recordSearches(page)
     await openMap(page)
     await search(page).fill("새싹")
-    await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+    await expect(resultCount(page)).toHaveText("1곳")
     const before = [...souths]
 
     await answerLocation(page, 1, BUSAN)
     await settle(page)
     expect(souths).toEqual(before)
+  })
+
+  test("the location button keeps keyboard focus while it works", async ({ page }) => {
+    await openMap(page)
+    await answerLocation(page, 1, BUSAN)
+    const locate = page.getByRole("button", { name: /^내 위치/u })
+    await expect(locate).toBeEnabled()
+    await locate.press("Enter")
+    await expect(locate).toBeDisabled()
+    await expect(locate).toBeFocused()
+    await locate.press("Enter")
+    await answerLocation(page, 2, BUSAN)
+    await expect(locate).toBeEnabled()
+    await expect(page.locator("html")).toHaveAttribute("data-location-calls", "2")
   })
 
   test("an older location request cannot replace a newer one", async ({ page }) => {
@@ -106,6 +124,51 @@ test.describe("a visitor whose location is slow", () => {
   })
 })
 
+test("keys and zoom links work on the map, and typing leaves it alone", async ({ page }) => {
+  await openMap(page)
+  const map = page.getByTestId("food-map-naver-map")
+  const zoomIn = map.getByRole("link", { name: "지도 확대" })
+  const areaSearch = page.getByRole("button", { name: "이 지역 재검색" })
+  await expect(zoomIn).toBeVisible()
+  await search(page).focus()
+  for (const key of ["+", "-", "=", "ArrowUp", "ArrowLeft"]) await page.keyboard.press(key)
+  await expect(search(page)).toHaveValue("+-=")
+  await expect(map).not.toHaveAttribute("data-zoom")
+  await expect(areaSearch).toHaveCount(0)
+
+  await map.focus()
+  await page.keyboard.press("+")
+  await expect(map).toHaveAttribute("data-zoom", "15")
+  await expect(areaSearch).toBeVisible()
+  await page.keyboard.press("-")
+  await expect(map).toHaveAttribute("data-zoom", "14")
+  await expect(areaSearch).toHaveCount(0)
+
+  await zoomIn.click()
+  await expect(map).toHaveAttribute("data-zoom", "15")
+  await expect(areaSearch).toBeVisible()
+  await zoomIn.press("Enter")
+  await expect(map).toHaveAttribute("data-zoom", "16")
+  await map.getByRole("link", { name: "지도 축소" }).press("Enter")
+  await expect(map).toHaveAttribute("data-zoom", "15")
+})
+
+test("a key with a modifier leaves the open sheet alone, though it moves the map", async ({
+  page,
+}) => {
+  await openMap(page, MOBILE)
+  await expect(page.getByTestId("food-map-stage")).toHaveAttribute("data-adapter-state", "ready")
+  await expandResults(page).click()
+  await page.getByTestId("food-map-naver-map").focus()
+  for (const modifier of ["Alt", "Control", "Meta"]) {
+    await page.keyboard.press(`${modifier}+ArrowUp`)
+    await expect(page.getByRole("button", { name: "이 지역 재검색" })).toBeAttached()
+    await expect(collapseResults(page)).toBeVisible()
+  }
+  await page.keyboard.press("ArrowUp")
+  await expect(expandResults(page)).toBeVisible()
+})
+
 test("map provider failure leaves the result list usable", async ({ page }) => {
   await page.route("https://oapi.map.naver.com/**", (route) =>
     route.fulfill({ status: 503, contentType: "text/plain", body: "unavailable" }),
@@ -113,7 +176,7 @@ test("map provider failure leaves the result list usable", async ({ page }) => {
   await openMap(page)
   await expect(page.getByText("지도를 불러오지 못했어요.")).toBeVisible()
   await placeCards(page).first().click()
-  await expect(page.getByRole("region", { name: "조건에 맞는 메뉴", exact: true })).toBeVisible()
+  await expect(page.getByRole("region", { name: "메뉴", exact: true })).toBeVisible()
 })
 
 test("NAVER authorization failure shows an error and removes the unusable map", async ({
@@ -143,7 +206,7 @@ test("NAVER authorization failure shows an error and removes the unusable map", 
           setZoom() {}
           destroy() {}
         }
-        window.naver = { maps: { LatLng: class {}, Event, Map } }
+        window.naver = { maps: { LatLng: class {}, Event, Map, ZoomControlStyle: {} } }
         setTimeout(() => { invalidated = true; window.navermap_authFailure?.() }, 0)
       })()`,
     }),
@@ -174,6 +237,7 @@ test("a map that cannot be created shows the error at once and recovers on retry
   page.on("pageerror", (error) => errors.push(error.message))
   const brokenSdk = `window.naver = { maps: {
     LatLng: class {},
+    ZoomControlStyle: {},
     Event: { addListener: () => ({}), removeListener() {} },
     Map: class { constructor() { throw new Error("map creation failed") } },
   } }`
@@ -194,6 +258,7 @@ test("a failed map that cannot be cleaned up still offers a retry that works", a
     page,
     `window.naver = { maps: {
       LatLng: class {},
+      ZoomControlStyle: {},
       Marker: class { setMap() {} setOptions() {} },
       Event: { addListener: () => ({}), removeListener() {} },
       Map: class { destroy() { throw new Error("map cleanup failed") } },
@@ -214,6 +279,7 @@ test("tiles from a failed map change neither the error nor the next attempt", as
       contentType: "text/javascript",
       body: `window.naver = { maps: {
         LatLng: class {},
+        ZoomControlStyle: {},
         Marker: class { setMap() {} setOptions() {} },
         Map: class { setCenter() {} setZoom() {} destroy() {} },
         Event: {

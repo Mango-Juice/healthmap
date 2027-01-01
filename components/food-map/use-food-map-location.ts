@@ -7,7 +7,9 @@ const LOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 5_000, maximumAge
 export function useFoodMapLocation() {
   const started = useRef(false)
   const latestAttempt = useRef(0)
-  const [status, setStatus] = useState<"requesting" | "available" | "unavailable">("requesting")
+  const [status, setStatus] = useState<"requesting" | "available" | "denied" | "unavailable">(
+    "requesting",
+  )
   const [point, setPoint] = useState<GeoPoint>()
 
   const request = useCallback(() => {
@@ -20,7 +22,7 @@ export function useFoodMapLocation() {
     ) => {
       if (attempt !== latestAttempt.current) return
       captureProductAnalytics({ event: "location_resolved", properties: { outcome } })
-      setStatus(next ? "available" : "unavailable")
+      setStatus(next ? "available" : outcome === "denied" ? "denied" : "unavailable")
       setPoint(next)
     }
     if (!navigator.geolocation) return settle("unsupported")

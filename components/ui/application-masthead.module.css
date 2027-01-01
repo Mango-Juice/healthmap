@@ -45,12 +45,10 @@
 .copy h1 {
   color: var(--hm-green-800);
   font-size: var(--hm-type-heading);
-  font-weight: var(--hm-weight-action);
   line-height: var(--hm-leading-heading);
   margin: 0;
   padding-block-start: var(--hm-border-width);
   white-space: nowrap;
-  word-break: keep-all;
 }
 
 .utilities {

@@ -8,7 +8,7 @@
   padding: var(--hm-space-4);
 }
 
-.alert.info {
+.alert.success {
   background: var(--hm-info-wash);
   color: var(--hm-info);
 }
@@ -28,7 +28,6 @@
   display: grid;
   gap: var(--hm-space-1);
   min-inline-size: 0;
-  word-break: keep-all;
 }
 
 .alertCopy strong {
@@ -40,5 +39,4 @@
   color: var(--hm-ink);
   font-size: var(--hm-type-caption);
   line-height: var(--hm-leading-tight);
-  overflow-wrap: anywhere;
 }

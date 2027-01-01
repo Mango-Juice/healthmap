@@ -3,6 +3,7 @@ import {
   cancelNaverMapsLoad,
   createNaverMapAdapter,
   loadNaverMaps,
+  type MapCover,
   type NaverMapsApi,
 } from "../../lib/map/adapter"
 
@@ -15,10 +16,30 @@ const SPEC = {
   latitude: 37.5042,
   longitude: 127.0411,
   onSelect: vi.fn(),
-  zIndex: undefined,
+  selected: false,
 }
 
-type Listener = { readonly name: string; readonly listener: () => void }
+type Key = {
+  readonly key: string
+  readonly altKey?: boolean
+  readonly ctrlKey?: boolean
+  readonly metaKey?: boolean
+}
+type Listener = {
+  readonly name: string
+  readonly listener: (event?: { readonly keyboardEvent: Key }) => void
+}
+type Icon = {
+  readonly anchor: { readonly x: number; readonly y: number }
+  readonly size: { readonly height: number; readonly width: number }
+}
+
+/** One pixel of the 390 by 600 map, measured from an origin that is not its corner. */
+const DEGREES_PER_PIXEL = 0.0001
+const SIZE = { height: 600, width: 390 }
+
+const stubDocument = () =>
+  vi.stubGlobal("document", { createElement: () => ({ append: vi.fn(), style: {} }) })
 
 const createProvider = () => {
   const listeners: Listener[] = []
@@ -32,7 +53,19 @@ const createProvider = () => {
     fitBounds: vi.fn(),
     getBounds: () => ({ getNE: () => latLng(38, 128), getSW: () => latLng(37, 127) }),
     getCenter: () => latLng(37.5, 127.5),
+    getProjection: () => ({
+      fromCoordToOffset: (point: ReturnType<typeof latLng>) => ({
+        x: (point.lng() - 127) / DEGREES_PER_PIXEL,
+        y: (38 - point.lat()) / DEGREES_PER_PIXEL,
+      }),
+      fromOffsetToCoord: (offset: { clone: () => { x: number; y: number } }) => {
+        const { x, y } = offset.clone()
+        return latLng(38 - y * DEGREES_PER_PIXEL, 127 + x * DEGREES_PER_PIXEL)
+      },
+    }),
+    getSize: () => SIZE,
     getZoom: () => 12,
+    panTo: vi.fn(),
     setCenter: vi.fn(),
     setZoom: vi.fn(),
   }
@@ -40,7 +73,7 @@ const createProvider = () => {
   const removeListener = vi.fn()
   const maps = {
     Event: {
-      addListener: (_target: object, name: string, listener: () => void) => {
+      addListener: (_target: object, name: string, listener: Listener["listener"]) => {
         const entry = { name, listener }
         listeners.push(entry)
         return entry
@@ -58,12 +91,16 @@ const createProvider = () => {
       markers.push(marker)
       return marker
     }),
+    Point: vi.fn(function createPoint(x: number, y: number) {
+      return { clone: () => ({ x, y }), x, y }
+    }),
+    ZoomControlStyle: { SMALL: 2 },
   }
-  const fire = (name: string) =>
+  const fire = (name: string, keyboardEvent?: Key) =>
     listeners
       .filter((entry) => entry.name === name)
       .at(-1)
-      ?.listener()
+      ?.listener(keyboardEvent && { keyboardEvent })
   return { fire, listeners, map, maps: maps as unknown as NaverMapsApi, markers, removeListener }
 }
 
@@ -143,6 +180,9 @@ describe("NAVER SDK loading", () => {
 })
 
 describe("NAVER map adapter", () => {
+  beforeEach(stubDocument)
+  afterEach(() => vi.unstubAllGlobals())
+
   it("reports readiness and viewport changes and moves the map", () => {
     const { adapter, fire, map, onReady, onViewportChanged } = createAdapter()
 
@@ -197,10 +237,16 @@ describe("NAVER map adapter", () => {
       title: "실제 장소",
     })
 
-    adapter.syncMarkers([b, { ...a, iconUrl: "/selected.svg", zIndex: 1000, onSelect: nextClick }])
+    adapter.syncMarkers([
+      b,
+      { ...a, iconUrl: "/selected.svg", selected: true, onSelect: nextClick },
+    ])
 
     expect(second?.setOptions).not.toHaveBeenCalled()
-    expect(first?.setOptions).toHaveBeenLastCalledWith({ icon: "/selected.svg", zIndex: 1000 })
+    expect(first?.setOptions).toHaveBeenLastCalledWith({
+      icon: expect.objectContaining({ size: { height: 72, width: 60 } }),
+      zIndex: 1000,
+    })
     const clicks = listeners.filter(({ name }) => name === "click")
     expect(clicks).toHaveLength(2)
     clicks[0]?.listener()
@@ -220,5 +266,125 @@ describe("NAVER map adapter", () => {
     expect(first?.setMap).toHaveBeenCalledExactlyOnceWith(null)
     expect(second?.setMap).not.toHaveBeenCalled()
     expect(removeListener).toHaveBeenCalledExactlyOnceWith(clicks[0])
+  })
+
+  it("turns on the map's own keys and zoom links and zooms one step per key", () => {
+    const { fire, map, maps } = createAdapter()
+    expect(maps.Map).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        keyboardShortcuts: true,
+        zoomControl: true,
+        zoomControlOptions: { style: 2 },
+      }),
+    )
+    for (const key of ["+", "=", "-"]) fire("keydown", { key })
+    expect(map.setZoom.mock.calls).toEqual([
+      [13, true],
+      [13, true],
+      [11, true],
+    ])
+  })
+
+  it.each([
+    { key: "+", ctrlKey: true },
+    { key: "-", metaKey: true },
+    { key: "=", altKey: true },
+    { key: "a" },
+    { key: "ArrowUp" },
+  ])("leaves %o to the browser or the SDK", (key) => {
+    const { fire, map } = createAdapter()
+    fire("keydown", key)
+    expect(map.setZoom).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { compactIcon: false, height: 72, emptyBelowTip: 7.5, emptyBelowUnselectedTip: 5 },
+    { compactIcon: true, height: 64.5, emptyBelowTip: 6.72, emptyBelowUnselectedTip: 4.48 },
+  ])("enlarges only the selected pin and keeps its tip (compact: $compactIcon)", (pin) => {
+    const { adapter, markers } = createAdapter()
+    adapter.syncMarkers([{ ...SPEC, compactIcon: pin.compactIcon, selected: true }])
+    const options = markers[0]?.options as { icon: Icon; zIndex: number } | undefined
+    if (!options) throw new Error("The selected place has no marker")
+    const { icon, zIndex } = options
+
+    expect(icon.size.height).toBe(pin.height)
+    expect(zIndex).toBe(1000)
+    const tipBelowPosition = icon.size.height - icon.anchor.y - pin.emptyBelowTip
+    expect(Math.abs(tipBelowPosition + pin.emptyBelowUnselectedTip)).toBeLessThanOrEqual(0.5)
+  })
+})
+
+describe("revealing a selected place", () => {
+  beforeEach(stubDocument)
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  /** A place by its pixel position on the map. */
+  const at = (x: number, y: number) => ({
+    latitude: 37.5 - (y - SIZE.height / 2) * DEGREES_PER_PIXEL,
+    longitude: 127.5 + (x - SIZE.width / 2) * DEGREES_PER_PIXEL,
+  })
+  const COVER: MapCover = { clearTop: 340, top: 400 }
+
+  it("moves a covered pin straight up to just above the cards", () => {
+    const { adapter, map } = createAdapter()
+    const moved = adapter.reveal(at(100, 450), COVER, true)
+
+    // From 450 to 12 pixels above 340, so the center moves 122 pixels south.
+    expect(moved?.latitude).toBeCloseTo(-122 * DEGREES_PER_PIXEL, 8)
+    expect(moved?.longitude).toBeCloseTo(0, 8)
+    const [center] = map.panTo.mock.calls[0] ?? []
+    expect(center.lat()).toBeCloseTo(37.5 - 122 * DEGREES_PER_PIXEL, 8)
+    expect(map.setCenter).not.toHaveBeenCalled()
+  })
+
+  it("jumps instead of gliding when motion is unwanted", () => {
+    const { adapter, map } = createAdapter()
+    adapter.reveal(at(100, 450), COVER, false)
+    expect(map.setCenter).toHaveBeenCalledOnce()
+    expect(map.panTo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: "already above the cards", place: at(100, 399), cover: COVER },
+    { name: "left of the map", place: at(-10, 450), cover: COVER },
+    { name: "right of the map", place: at(400, 450), cover: COVER },
+    { name: "wholly below the map", place: at(100, 700), cover: COVER },
+    { name: "without room above the cards", place: at(100, 450), cover: { clearTop: 80, top: 80 } },
+  ])("stays for a pin $name", ({ place, cover }) => {
+    const { adapter, map } = createAdapter()
+    expect(adapter.reveal(place, cover, true)).toBeUndefined()
+    expect(map.panTo).not.toHaveBeenCalled()
+  })
+
+  it.each(["getProjection", "panTo"] as const)(
+    "leaves the map alone when %s fails, and reveals the next place",
+    (broken) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+      const { adapter, map } = createAdapter()
+      vi.spyOn(map, broken).mockImplementationOnce(() => {
+        throw new TypeError("No projection at 37.5,127.5")
+      })
+      expect(adapter.reveal(at(100, 450), COVER, true)).toBeUndefined()
+      expect(log).toHaveBeenCalledExactlyOnceWith("[map] reveal_failed", { kind: "TypeError" })
+      expect(adapter.reveal(at(100, 450), COVER, true)?.latitude).toBeCloseTo(
+        -122 * DEGREES_PER_PIXEL,
+        8,
+      )
+    },
+  )
+
+  it("measures a second place from where a running move will end", () => {
+    const { adapter, fire, map } = createAdapter()
+    adapter.reveal(at(100, 450), COVER, true)
+    // 122 pixels higher once the first move ends, so it will be in view.
+    expect(adapter.reveal(at(200, 500), COVER, true)).toBeUndefined()
+
+    fire("idle")
+    expect(adapter.reveal(at(200, 500), COVER, true)).toBeDefined()
+    expect(map.panTo).toHaveBeenCalledTimes(2)
   })
 })

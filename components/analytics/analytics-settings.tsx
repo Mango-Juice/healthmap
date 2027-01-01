@@ -4,18 +4,21 @@ import { type MouseEvent, type RefObject, useId, useRef } from "react"
 import { createPortal } from "react-dom"
 import { Icon } from "../ui/health-map-icons"
 import styles from "./analytics-settings.module.css"
-import { useAnalyticsConsent } from "./use-analytics-consent"
+import type { useAnalyticsConsent } from "./use-analytics-consent"
 
-type Properties = { readonly onOptIn: () => void }
+type Properties = {
+  /** A place in the layout for the first question. Without one, it floats in a corner. */
+  readonly bannerSlot: Element | null
+  readonly preference: ReturnType<typeof useAnalyticsConsent>
+}
 
-export function AnalyticsSettings({ onOptIn }: Properties) {
+export function AnalyticsSettings({ bannerSlot, preference }: Properties) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const returnFocusRef = useRef<HTMLButtonElement>(null)
   const bannerRef = useRef<HTMLElement>(null)
   const headingId = useId()
   const preferenceHeadingId = useId()
-  const preference = useAnalyticsConsent(onOptIn)
   const optedIn = preference.consent === "granted"
 
   const openSettings = (event: MouseEvent<HTMLButtonElement>): void => {
@@ -47,82 +50,84 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
         ref={triggerRef}
         type="button"
       >
-        <Icon name="sliders-horizontal" />
+        <Icon name="settings" />
       </button>
+      {preference.unanswered
+        ? createPortal(
+            <ConsentBanner
+              bannerRef={bannerRef}
+              floating={bannerSlot === null}
+              failed={preference.error}
+              onChoose={choose}
+              onDetails={openSettings}
+            />,
+            bannerSlot ?? document.body,
+          )
+        : null}
       {preference.ready
         ? createPortal(
-            <>
-              {preference.consent === null ? (
-                <ConsentBanner
-                  bannerRef={bannerRef}
-                  failed={preference.error}
-                  onChoose={choose}
-                  onDetails={openSettings}
-                />
-              ) : null}
-              <dialog
-                aria-labelledby={headingId}
-                className={styles["dialog"]}
-                onClose={() => {
-                  const target = returnFocusRef.current?.isConnected
-                    ? returnFocusRef.current
-                    : triggerRef.current
-                  target?.focus({ preventScroll: true })
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") event.stopPropagation()
-                }}
-                ref={dialogRef}
-              >
-                <div className={styles["heading"]}>
-                  <h2 id={headingId}>분석 설정</h2>
-                  <button
-                    aria-label="분석 설정 닫기"
-                    className={styles["trigger"]}
-                    onClick={() => dialogRef.current?.close()}
-                    type="button"
-                  >
-                    닫기
-                  </button>
-                </div>
-                <p>
-                  지도 개선을 위해 익명 이용 통계를 보내는 데 동의할 수 있어요. 동의하지 않아도 모든
-                  기능을 이용할 수 있어요.
-                </p>
-                <section aria-labelledby={preferenceHeadingId} className={styles["preference"]}>
-                  <div>
-                    <h3 id={preferenceHeadingId}>분석 데이터 수집</h3>
-                    <p role="status">
-                      {optedIn ? "현재 최소한의 분석 이벤트만 수집" : "현재 수집하지 않음"}
+            <dialog
+              aria-labelledby={headingId}
+              className={styles["dialog"]}
+              onClose={() => {
+                const target = returnFocusRef.current?.isConnected
+                  ? returnFocusRef.current
+                  : triggerRef.current
+                target?.focus({ preventScroll: true })
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") event.stopPropagation()
+              }}
+              ref={dialogRef}
+            >
+              <div className={styles["heading"]}>
+                <h2 id={headingId}>분석 설정</h2>
+                <button
+                  aria-label="분석 설정 닫기"
+                  className={styles["trigger"]}
+                  onClick={() => dialogRef.current?.close()}
+                  type="button"
+                >
+                  닫기
+                </button>
+              </div>
+              <p>
+                지도 개선을 위해 익명 이용 통계를 보내는 데 동의할 수 있어요. 동의하지 않아도 모든
+                기능을 이용할 수 있어요.
+              </p>
+              <section aria-labelledby={preferenceHeadingId} className={styles["preference"]}>
+                <div>
+                  <h3 id={preferenceHeadingId}>분석 데이터 수집</h3>
+                  <p role="status">
+                    {optedIn ? "현재 최소한의 분석 이벤트만 수집" : "현재 수집하지 않음"}
+                  </p>
+                  {preference.error ? (
+                    <p role="alert">
+                      설정을 저장하지 못했어요. 브라우저의 저장 허용 설정을 확인해 주세요.
                     </p>
-                    {preference.error ? (
-                      <p role="alert">
-                        설정을 저장하지 못했어요. 브라우저의 저장 허용 설정을 확인해 주세요.
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    aria-checked={optedIn}
-                    aria-label="분석 데이터 수집 설정"
-                    className={styles["toggle"]}
-                    onClick={() => preference.save(optedIn)}
-                    role="switch"
-                    type="button"
-                  >
-                    <span aria-hidden="true" className={styles["thumb"]} />
-                  </button>
-                </section>
-                <p>
-                  켜면 지도 열기, 필터 선택, 검색 결과 수, 가게 상세와 길찾기 클릭 등을 PostHog로
-                  보내요.
-                </p>
-                <p>
-                  검색어, 정확한 위치, 주소, 화면 녹화는 보내지 않아요. 이 브라우저에 익명 식별자와
-                  동의 여부를 저장해요.
-                </p>
-                <p>언제든 여기서 끌 수 있어요. 켜기 전의 행동은 나중에도 보내지 않아요.</p>
-              </dialog>
-            </>,
+                  ) : null}
+                </div>
+                <button
+                  aria-checked={optedIn}
+                  aria-label="분석 데이터 수집 설정"
+                  className={styles["toggle"]}
+                  onClick={() => preference.save(optedIn)}
+                  role="switch"
+                  type="button"
+                >
+                  <span aria-hidden="true" className={styles["thumb"]} />
+                </button>
+              </section>
+              <p>
+                켜면 지도 열기, 필터 선택, 검색 결과 수, 가게 상세와 길찾기 클릭 등을 PostHog로
+                보내요.
+              </p>
+              <p>
+                검색어, 정확한 위치, 주소, 화면 녹화는 보내지 않아요. 이 브라우저에 익명 식별자와
+                동의 여부를 저장해요.
+              </p>
+              <p>언제든 여기서 끌 수 있어요. 켜기 전의 행동은 나중에도 보내지 않아요.</p>
+            </dialog>,
             document.body,
           )
         : null}
@@ -133,14 +138,26 @@ export function AnalyticsSettings({ onOptIn }: Properties) {
 type ConsentBannerProperties = {
   readonly bannerRef: RefObject<HTMLElement | null>
   readonly failed: boolean
+  readonly floating: boolean
   readonly onChoose: (optedOut: boolean) => void
   readonly onDetails: (event: MouseEvent<HTMLButtonElement>) => void
 }
 
-function ConsentBanner({ bannerRef, failed, onChoose, onDetails }: ConsentBannerProperties) {
+function ConsentBanner({
+  bannerRef,
+  failed,
+  floating,
+  onChoose,
+  onDetails,
+}: ConsentBannerProperties) {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className={styles["banner"]} ref={bannerRef}>
+    <section
+      aria-labelledby={headingId}
+      className={styles["banner"]}
+      data-floating={floating}
+      ref={bannerRef}
+    >
       <h2 id={headingId}>익명 이용 통계</h2>
       <p>지도 개선을 위한 이용 통계를 허용할까요? 검색어와 정확한 위치는 보내지 않아요.</p>
       {failed ? (

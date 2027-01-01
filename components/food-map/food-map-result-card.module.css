@@ -40,8 +40,6 @@
   font-size: var(--hm-type-heading);
   line-height: var(--hm-leading-body);
   min-inline-size: 0;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
 .cardHeading svg {
@@ -56,13 +54,15 @@
   font-size: var(--hm-type-label);
   font-weight: var(--hm-weight-label);
   line-height: var(--hm-leading-tight);
-  overflow-wrap: anywhere;
 }
 
-.menuPreview small {
+.cardSummary small {
   color: var(--hm-ink-muted);
   font-size: var(--hm-type-caption);
   font-weight: normal;
+}
+
+.menuPreview small {
   white-space: nowrap;
 }
 
@@ -80,7 +80,6 @@
   font-size: var(--hm-type-caption);
   font-weight: normal;
   line-height: var(--hm-leading-tight);
-  overflow-wrap: anywhere;
 }
 
 .cardAddress {

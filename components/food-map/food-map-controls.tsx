@@ -1,3 +1,4 @@
+import type { RefObject } from "react"
 import type { MapAdapterState } from "../../lib/map/adapter"
 import { Icon } from "../ui/health-map-icons"
 import { ActionButton } from "../ui/health-map-primitives"
@@ -8,6 +9,7 @@ type Properties = {
   readonly state: MapAdapterState
   readonly onRetry: () => void
   readonly locating: boolean
+  readonly locateRef: RefObject<HTMLButtonElement | null>
   readonly onLocate: () => void
 }
 export function FoodMapControls(props: Properties) {
@@ -17,8 +19,9 @@ export function FoodMapControls(props: Properties) {
         className={`${styles["locateControl"]} ${compact["compactAction"]}`}
         aria-label={props.locating ? "내 위치 확인 중" : "내 위치"}
         aria-busy={props.locating}
-        disabled={props.locating}
-        onClick={props.onLocate}
+        aria-disabled={props.locating}
+        onClick={props.locating ? undefined : props.onLocate}
+        ref={props.locateRef}
         type="button"
       >
         <Icon name="locate" />

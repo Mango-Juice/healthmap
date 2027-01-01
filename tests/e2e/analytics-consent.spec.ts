@@ -1,7 +1,15 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { recordAnalyticsTransport } from "./analytics-transport"
 import { expect, firstVisitTest as test } from "./map-test"
-import { openMap, placeCards, resultCount, search } from "./places-support"
+import {
+  expandResults,
+  openMap,
+  placeCards,
+  resultCount,
+  routeCatalog,
+  search,
+  unavailable,
+} from "./places-support"
 
 const RAINBOW = "무지개 한그릇 연구소"
 
@@ -32,7 +40,7 @@ const reload = async (page: Page) => {
 
 const searchForOnePlace = async (page: Page) => {
   await search(page).fill(RAINBOW)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
 }
 
 for (const width of [375, 1280]) {
@@ -56,7 +64,11 @@ for (const width of [375, 1280]) {
     await expect(dialog).not.toBeVisible()
     await expect(settings).toBeFocused()
 
-    await search(page).fill("")
+    // The dialog returns focus once more just after it closes, which can take a key from the search.
+    await expect(async () => {
+      await search(page).fill("")
+      await expect(resultCount(page)).toHaveText("5곳", { timeout: 1_000 })
+    }).toPass()
     await searchForOnePlace(page)
     await transport.waitFor("search_used", { result_count_bucket: "1_5" })
     await reload(page)
@@ -76,6 +88,95 @@ for (const width of [375, 1280]) {
     await expect(toggle).not.toBeChecked()
     expect(transport.events).toHaveLength(sentBeforeOptOut)
     transport.expectPrivate()
+  })
+}
+
+for (const viewport of [
+  { width: 320, height: 844 },
+  { width: 390, height: 844 },
+  { width: 375, height: 553 },
+]) {
+  test(`the unanswered banner leaves the sheet usable at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    const transport = await recordAnalyticsTransport(page)
+    const { banner } = consentControls(page)
+    await openMap(page, viewport)
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    const handle = page.getByTestId("food-map-drawer-handle")
+    const [bannerBox, handleBox] = [await banner.boundingBox(), await handle.boundingBox()]
+    if (!bannerBox || !handleBox) throw new Error("The banner or the sheet is missing")
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(handleBox.y)
+
+    await expandResults(page).click()
+    await placeCards(page).first().click()
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    // Playwright refuses a click that something else would receive.
+    await page.getByRole("link", { name: /길찾기$/u }).click({ trial: true })
+    await page.getByRole("button", { name: "메뉴 펼치기", exact: true }).click()
+    expect(transport.rawRequests).toHaveLength(0)
+  })
+}
+
+for (const height of [553, 450])
+  test(`a failed search stays within reach beside the banner at ${height}px of height`, async ({
+    page,
+  }) => {
+    await recordAnalyticsTransport(page)
+    await routeCatalog(page, "places", unavailable)
+    await page.setViewportSize({ width: 375, height })
+    await page.goto("/")
+    const { banner } = consentControls(page)
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    await expect(expandResults(page)).toHaveText("불러오지 못했어요")
+    await expandResults(page).click({ trial: true })
+    await page.getByRole("button", { name: "다시 시도", exact: true }).click({ trial: true })
+  })
+
+test.describe("a visitor who denies location", () => {
+  test.use({ location: "denied" })
+
+  for (const width of [900, 1024, 1440, 1920])
+    test(`the banner covers nothing else over the map at ${width}px`, async ({ page }) => {
+      await recordAnalyticsTransport(page)
+      await openMap(page, { width, height: 800 })
+      const { banner } = consentControls(page)
+      const expectAboveBanner = async (card: Locator) => {
+        await expect(card).toBeInViewport({ ratio: 1 })
+        const [cardBox, bannerBox] = [await card.boundingBox(), await banner.boundingBox()]
+        if (!cardBox || !bannerBox) throw new Error("The card or the banner is missing")
+        expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(bannerBox.y)
+      }
+      await page.getByRole("button", { name: "내 위치", exact: true }).click()
+      const notice = page.getByTestId("food-map-dock").getByRole("alert")
+      await expect(notice).toBeVisible()
+      await expectAboveBanner(notice)
+      await page.getByRole("button", { name: "위치 안내 닫기" }).click()
+      await expect(notice).toHaveCount(0)
+
+      await page.getByTestId("food-map-naver-map").press("+")
+      const areaSearch = page.getByRole("button", { name: "이 지역 재검색" })
+      await expect(areaSearch).toBeVisible()
+      await expectAboveBanner(areaSearch)
+      await areaSearch.click()
+      await expect(banner).toBeInViewport({ ratio: 1 })
+    })
+})
+
+for (const viewport of [
+  { width: 844, height: 390 },
+  { width: 640, height: 400 },
+]) {
+  test(`a short ${viewport.width}x${viewport.height} window still shows the whole question`, async ({
+    page,
+  }) => {
+    await recordAnalyticsTransport(page)
+    const { banner, choose } = consentControls(page)
+    await openMap(page, viewport)
+    for (const name of ["자세히", "거부", "허용"])
+      await expect(banner.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await choose("거부")
+    await expect(banner).toHaveCount(0)
   })
 }
 

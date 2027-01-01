@@ -10,13 +10,14 @@
   --hm-ink-muted: #536159;
   --hm-border: #d7d2c6;
   --hm-border-strong: #aba497;
+  --hm-border-control: #8a8376;
   --hm-green-950: #0d3425;
   --hm-green-900: #17231c;
   --hm-green-800: #18563b;
   --hm-green-600: #2f7651;
   --hm-green-300: #98bba5;
   --hm-green-100: #e1ece3;
-  --hm-grain-700: #a8542f;
+  --hm-grain-800: #96482a;
   --hm-grain-100: #f8e6d8;
   --hm-error: #b53a2f;
   --hm-error-wash: #fff0ec;
@@ -56,7 +57,6 @@
   --hm-pane-wide: 352px;
   --hm-content-max: 1180px;
   --hm-empty-block: 220px;
-  --hm-empty-glyph: 48px;
   --hm-viewport-block: 100dvb;
   --hm-visually-hidden-size: 1px;
   --hm-copy-measure: 62ch;
@@ -66,7 +66,7 @@
     min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6))) -
     var(--hm-food-map-sheet-peek)
   );
-  --hm-food-map-place-preview: 264px;
+  --hm-food-map-place-preview: min(264px, 42dvb);
   --hm-search-text-scale: 0.875;
   --hm-layer-map: 0;
   --hm-layer-controls: 10;
@@ -101,4 +101,15 @@ body {
 
 body {
   font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* Korean lines break between words, and only a word too long for its line breaks inside. */
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+/* Tailwind resets headings to the body weight. */
+h1,
+h2,
+h3,
+h4 {
+  font-weight: var(--hm-weight-emphasis);
 }

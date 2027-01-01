@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type { DiscoveryPlaceResultDto, DiscoveryRegionDto } from "../../lib/discovery/dto"
 import { findDrawerToggle } from "./food-map-drawer-handle"
 import { compactSheetQuery } from "./use-food-map-sheet-motion"
@@ -34,7 +34,7 @@ export function useAreaRecovery({
   trayExpanded,
 }: Properties) {
   const [choosing, setChoosing] = useState(false)
-  const [focusResults, setFocusResults] = useState(false)
+  const [focusPending, setFocusPending] = useState(false)
   const [pendingRegion, setPendingRegion] = useState<string>()
   const regionsHeading = useRef<HTMLHeadingElement>(null)
   const resultsHeading = useRef<HTMLHeadingElement>(null)
@@ -47,19 +47,22 @@ export function useAreaRecovery({
       panelRef.current,
     )
     setTrayExpanded(true)
-    setFocusResults(true)
+    setFocusPending(true)
   }, [fitPlaces, panelRef, pendingRegion, region, results, setTrayExpanded])
+  /** The sheet hides the heading, and its toggle carries the count instead. */
+  const focusResults = useCallback((): void => {
+    const compact = window.matchMedia(compactSheetQuery).matches
+    const target = compact ? findDrawerToggle() : resultsHeading.current
+    target?.focus({ preventScroll: true })
+  }, [])
   useEffect(() => {
-    if (!focusResults || !trayExpanded) return
+    if (!focusPending || !trayExpanded) return
     const timer = window.setTimeout(() => {
-      const target = window.matchMedia(compactSheetQuery).matches
-        ? findDrawerToggle()
-        : resultsHeading.current
-      target?.focus({ preventScroll: true })
-      setFocusResults(false)
+      focusResults()
+      setFocusPending(false)
     }, SHEET_SETTLE_MS)
     return () => window.clearTimeout(timer)
-  }, [focusResults, trayExpanded])
+  }, [focusPending, focusResults, trayExpanded])
 
   const cancel = (): void => {
     setPendingRegion(undefined)
@@ -85,6 +88,7 @@ export function useAreaRecovery({
   return {
     cancel,
     choosing,
+    focusResults,
     regionsHeading,
     resultsHeading,
     selectRegion,

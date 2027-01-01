@@ -19,7 +19,7 @@
 
 .tags > span[data-category="whole_grain"] {
   background: var(--hm-grain-100);
-  color: var(--hm-grain-700);
+  color: var(--hm-grain-800);
 }
 
 .tags > span[data-category="salad_poke"] {

@@ -8,7 +8,7 @@ export type MapMarkerSpec = {
   readonly latitude: number
   readonly longitude: number
   readonly onSelect: () => void
-  readonly zIndex: number | undefined
+  readonly selected: boolean
 }
 
 type MarkerEntry = {
@@ -17,18 +17,34 @@ type MarkerEntry = {
   spec: MapMarkerSpec
 }
 
-const markerIcon = ({ iconUrl, compactIcon }: MapMarkerSpec) => {
-  if (!compactIcon) return iconUrl
+const TARGET = { height: 48, width: 44 }
+const SELECTED_SCALE = 1.5
+const SELECTED_Z_INDEX = 1000
+/** The marker images leave this share of their height empty below the tip of the pin. */
+const SPACE_BELOW_TIP = 5 / 48
+/** The height of the tallest selected pin. */
+export const SELECTED_PIN_HEIGHT = 48 * SELECTED_SCALE
+
+const markerIcon = ({ iconUrl, compactIcon, selected }: MapMarkerSpec) => {
+  if (!compactIcon && !selected) return iconUrl
+  const base = compactIcon ? { height: 43, width: 36 } : { height: 48, width: 40 }
+  const scale = selected ? SELECTED_SCALE : 1
+  const pin = { height: base.height * scale, width: base.width * scale }
+  const size = {
+    height: Math.max(TARGET.height, pin.height),
+    width: Math.max(TARGET.width, pin.width),
+  }
   const image = document.createElement("img")
   image.alt = ""
   image.ariaHidden = "true"
   image.src = iconUrl
-  image.style.cssText = "display:block;height:43px;width:36px"
+  image.style.cssText = `display:block;height:${pin.height}px;width:${pin.width}px`
   const content = document.createElement("span")
-  content.style.cssText =
-    "align-items:flex-end;display:flex;height:48px;justify-content:center;width:44px"
+  content.style.cssText = `align-items:flex-end;display:flex;height:${size.height}px;justify-content:center;width:${size.width}px`
   content.append(image)
-  return { anchor: { x: 22, y: 48 }, content, size: { height: 48, width: 44 } }
+  // The space below the tip grows with the pin, so lower the pin by the difference.
+  const lowered = Math.round((pin.height - base.height) * SPACE_BELOW_TIP)
+  return { anchor: { x: size.width / 2, y: size.height - lowered }, content, size }
 }
 
 /** Keeps native markers across updates so pins and focus survive a new result list. */
@@ -47,7 +63,7 @@ export function createMarkerRegistry(maps: NaverMapsApi, map: NaverMap) {
       map,
       position: position(spec),
       title: spec.label,
-      ...(spec.zIndex === undefined ? {} : { zIndex: spec.zIndex }),
+      ...(spec.selected ? { zIndex: SELECTED_Z_INDEX } : {}),
     })
     const listener = maps.Event.addListener(marker, "click", () =>
       entries.get(spec.id)?.spec.onSelect(),
@@ -57,10 +73,14 @@ export function createMarkerRegistry(maps: NaverMapsApi, map: NaverMap) {
   const update = (entry: MarkerEntry, spec: MapMarkerSpec): void => {
     const previous = entry.spec
     const options = {
-      ...(previous.iconUrl !== spec.iconUrl || previous.compactIcon !== spec.compactIcon
+      ...(previous.iconUrl !== spec.iconUrl ||
+      previous.compactIcon !== spec.compactIcon ||
+      previous.selected !== spec.selected
         ? { icon: markerIcon(spec) }
         : {}),
-      ...(previous.zIndex !== spec.zIndex ? { zIndex: spec.zIndex ?? 0 } : {}),
+      ...(previous.selected !== spec.selected
+        ? { zIndex: spec.selected ? SELECTED_Z_INDEX : 0 }
+        : {}),
       ...(previous.label !== spec.label ? { title: spec.label } : {}),
       ...(previous.latitude !== spec.latitude || previous.longitude !== spec.longitude
         ? { position: position(spec) }

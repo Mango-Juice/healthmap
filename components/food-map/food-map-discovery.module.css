@@ -19,6 +19,25 @@
   display: contents;
 }
 
+/* Everything that floats over the lower map shares one column, so nothing in it covers the rest. */
+.mapCards {
+  position: absolute;
+  inset: 0 0 var(--hm-space-4) var(--hm-pane-wide);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: calc(var(--hm-layer-detail) + 1);
+}
+
+.consentSlot {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: calc(var(--hm-pane-wide) + var(--hm-space-12) + 2 * var(--hm-space-3));
+  min-block-size: 0;
+}
+
 .suggestAction {
   display: inline-flex;
   align-items: center;
@@ -123,9 +142,22 @@
     transition: none;
   }
 
+  .mapCards {
+    position: static;
+    flex: 0 1 auto;
+    min-block-size: 0;
+  }
+
+  .consentSlot {
+    align-self: stretch;
+    max-inline-size: none;
+  }
+
   .panel {
     block-size: min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6)));
-    flex: 0 0 auto;
+    min-block-size: var(--hm-food-map-sheet-peek);
+    /* Shrinks long before the consent card does, down to its handle. */
+    flex: 0 999 auto;
     border: var(--hm-border-width) solid var(--hm-border);
     border-radius: var(--hm-radius-panel);
     box-shadow: var(--hm-shadow-detail);
@@ -150,7 +182,7 @@
 
   .panel[data-selected="true"][data-expanded="false"] .panelContent {
     max-block-size: calc(
-      min(var(--hm-food-map-place-preview), 42dvb) -
+      var(--hm-food-map-place-preview) -
       var(--hm-control-min) -
       2 *
       var(--hm-border-width)

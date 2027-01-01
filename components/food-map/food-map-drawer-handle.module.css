@@ -33,11 +33,12 @@
     touch-action: none;
   }
   .count {
-    font-size: var(--hm-type-caption);
-  }
-  .count b {
-    font-weight: var(--hm-weight-label);
     color: var(--hm-green-800);
+    font-size: var(--hm-type-caption);
+    font-weight: var(--hm-weight-label);
+  }
+  .count[data-state="failed"] {
+    color: var(--hm-error);
   }
   .bar svg {
     inline-size: var(--hm-icon-md);
@@ -53,6 +54,13 @@
   }
   .bar[data-expanded="false"] .toggle svg {
     transform: rotate(180deg);
+  }
+  .bar .retry {
+    color: var(--hm-green-800);
+    flex: 0 0 auto;
+    font-size: var(--hm-type-label);
+    font-weight: var(--hm-weight-action);
+    padding-inline: var(--hm-space-3);
   }
   .close {
     flex: 0 0 var(--hm-control-min);

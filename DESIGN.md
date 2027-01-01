@@ -27,14 +27,22 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
   that default as the user's location or as a distance origin.
 - Search, categories, list, count, and markers share one bounded server query. Late or aborted responses
   cannot replace the latest query.
+- A result count is the number of places shown. While more remain it reads `70곳 중 50곳`, because only the
+  loaded places have a card and a pin.
 - A card reads place, distance, matching menu, then category tags. A category is an exploration aid, not a
   medical or availability claim.
-- Detail lists at most three menus at first, with a button for the rest.
+- Detail lists at most three menus at first, with a button for the rest. Each menu shows its category tags,
+  then its known ingredients and cooking. The heading says `조건에 맞는 메뉴` only while a search or category
+  is active, and `메뉴` otherwise.
 - Prices, sources, review status, evidence, and validity dates never reach consumers.
 - Official media appears only when verified. Missing or failed media removes its region; never use a fake or
   stock photo.
 - Loading shows concise Korean status text with a spinner. Failure is an alert with retry. Empty is a
-  separate state that offers search or category recovery. Never merge them.
+  separate state that offers search or category recovery. Never merge them: `result-summary.ts` decides
+  between loading, failed, empty, partial, and complete for the drawer and the list alike.
+- The collapsed drawer names the state too. After a failure it holds its own retry button, and an empty
+  result opens it, because the ways out are inside.
+- When a requested location fails, a notice over the map says what to do and stays until it is closed.
 
 ## Map and markers
 
@@ -42,10 +50,17 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
   Product CSS never positions or substitutes a marker.
 - Marker instances survive selection and reordering. Only changed options update; retries and unmount remove
   listeners and markers.
-- Salad is a bowl (`--hm-info`), cooking a grill (`--hm-error`), grain a stalk (`--hm-grain-700`), an explicit
-  dietary label a leaf (`--hm-green-800`), rice a rice bowl (`--hm-ink-muted`), and unknown a neutral dot.
+- Salad is a bowl (`--hm-info`), cooking a grill (`--hm-error`), grain a stalk (`#a8542f`), an explicit
+  dietary label a leaf (`--hm-green-800`), rice a rice bowl (`--hm-ink-muted`), and unknown a neutral dot. The grain
+  tag writes its text in the darker `--hm-grain-800` to stay readable on its tint.
 - Markers are 40×48 on desktop. On mobile a 36×43 image sits in a 44×48 target. Selection inverts the glyph on
-  a ceramic disk and raises the z-index.
+  a ceramic disk, enlarges the pin by half (60×72 on desktop, 54×64.5 on mobile) in the same color, and raises
+  the z-index, so it stands out among overlapping pins. Its tip stays on the same coordinate.
+- Below `900px` the map moves straight up when the cards hide the selected pin, just far enough to show it: once
+  per selection, and once more after the consent card is answered. It stays for a visible pin, for a place outside
+  the map, and when the place closes. This move never offers `이 지역 재검색` or reloads the list.
+- Arrow keys move the map, and `+` and `-` zoom it, only while the map has focus. The NAVER zoom links zoom it
+  too, and stay 28×28 because NAVER fixes their size.
 - Never substitute a synthetic basemap. Before tiles are ready the map shows a loading status; a missing key,
   authorization failure, or timeout shows the error alert and no markers. `내 위치` stays, because it also
   moves the list search.
@@ -61,8 +76,10 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 
 ## Analytics consent
 
-- A first visit shows a bottom card with `허용`, `거부`, and `자세히`. It neither dims the map nor takes focus,
-  and ignoring it or opening details grants nothing.
+- A first visit shows a card with `허용`, `거부`, and `자세히`. It neither dims the map nor takes focus, and
+  ignoring it or opening details grants nothing. It shares one column with the location
+  notice and `이 지역 재검색`, so that none covers another: above the drawer below `900px`, and in the bottom corner
+  of the map from `900px`. Only below `900px` in a window under `450px` high does it float over the drawer.
 - A saved choice persists. A storage failure keeps the choice available with an error message.
 - The masthead settings button opens the same preference in a native dialog and regains focus on close.
 
@@ -77,8 +94,11 @@ when its last use goes; `tests/unit/design-tokens.test.ts` checks both direction
 
 ## Accessibility
 
-- Meet WCAG 2.2 AA contrast. Pointer targets are at least 44×44 CSS px.
+- Meet WCAG 2.2 AA contrast. Pointer targets are at least 44×44 CSS px, except
+  the NAVER zoom links. Fields and switches outline themselves with `--hm-border-control`.
 - Body text is at least 16px. Labels and captions use the `14px` and `13px` tokens.
+- A busy button keeps focus and is marked `aria-disabled` instead of `disabled`.
+- A form marks each wrong field, says how to fix it, and focuses the first one. Its result appears in view.
 - Every control has a visible `:focus-visible` outline, and forced-colors mode keeps a system color.
 - Every action works by keyboard in visual order, with no hover-only or drag-only path. The result list is
   the alternative to markers, and its count is announced.

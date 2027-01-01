@@ -40,12 +40,12 @@ test("search analytics waits for success and deduplicates retry, equivalent text
   expect(transport.sent("search_used")).toHaveLength(0)
   await transport.waitFor("catalog_request_failed", { query_kind: "search", reason: "http" })
   await retryPlaces(page).click()
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   await transport.waitFor("search_used", { result_count_bucket: "1_5" })
   await search(page).fill(`  ${RAINBOW}  `)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   await page.setViewportSize({ width: 900, height: 800 })
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
 
   expect(transport.sent("search_used")).toHaveLength(1)
   await search(page).fill("샐러드")
@@ -64,7 +64,7 @@ test.describe("a visitor who denies location", () => {
 
     await transport.waitFor("location_resolved", { outcome: "denied" })
     await expect(search(page)).toBeEnabled()
-    await expect(resultCount(page)).toHaveText(/^\d+곳 중 \d+곳$/u)
+    await expect(resultCount(page)).toHaveText(/^\d+곳$/u)
   })
 })
 
@@ -82,9 +82,9 @@ test("map selection and an explicit moved-area commit emit only bounded actions"
 
   const box = await page.getByTestId("food-map-stage").boundingBox()
   if (box === null) throw new TypeError("expected visible map stage")
-  await page.mouse.move(box.x + 10, box.y + 10)
+  await page.mouse.move(box.x + 80, box.y + 80)
   await page.mouse.down()
-  await page.mouse.move(box.x + 30, box.y + 30)
+  await page.mouse.move(box.x + 100, box.y + 100)
   await page.mouse.up()
   await page.evaluate(() => {
     const { __healthMapTestMaps: maps } = window as unknown as {
@@ -135,9 +135,9 @@ test("each deliberate discovery action sends one private event", async ({ page, 
   }
 
   for (const [query, count, bucket] of [
-    [`  ${RAINBOW}  `, "1곳 중 1곳", "1_5"],
-    ["결과가없는검색어", "0곳 중 0곳", "0"],
-    [RAINBOW, "1곳 중 1곳", "1_5"],
+    [`  ${RAINBOW}  `, "1곳", "1_5"],
+    ["결과가없는검색어", "0곳", "0"],
+    [RAINBOW, "1곳", "1_5"],
   ] as const) {
     await search(page).fill(query)
     await expect(resultCount(page)).toHaveText(count)
@@ -181,7 +181,7 @@ test("a late search response neither replaces the newer result nor reports one",
   await staleRequest
   await expect(page.getByText("장소를 찾고 있어요.", { exact: true })).toBeVisible()
   await search(page).fill(RAINBOW)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   stale.open()
   await delivered.opened
   await transport.waitFor(RECEIVED, {
@@ -191,7 +191,7 @@ test("a late search response neither replaces the newer result nor reports one",
   })
 
   await expect(search(page)).toHaveValue(RAINBOW)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   expect(searchResults(transport)).toHaveLength(1)
 })
 
@@ -237,7 +237,7 @@ test("first-page provider failures use bounded reasons and leave retry usable", 
     expect(attempt).toBe(expectedAttempts)
     await retryPlaces(page).click()
   }
-  await expect(resultCount(page)).toHaveText("0곳 중 0곳")
+  await expect(resultCount(page)).toHaveText("0곳")
   await transport.waitFor(RECEIVED, {
     query_kind: "search",
     filter: "all",
@@ -263,7 +263,7 @@ test("opt-out during a request prevents retroactive result replay", async ({ pag
   await started
   await setOptOut("true")
   pending.open()
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   await setOptOut("false")
   expect(searchResults(transport)).toHaveLength(0)
   await search(page).fill("샐러드")
@@ -283,6 +283,6 @@ test("blocked storage suppresses analytics without breaking catalog results", as
   })
   await openMap(page, DESKTOP)
   await search(page).fill(RAINBOW)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
   expect(transport.rawRequests).toHaveLength(0)
 })

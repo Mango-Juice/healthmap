@@ -7,6 +7,8 @@ import {
   useRef,
 } from "react"
 
+import type { MapCover } from "../../lib/map/adapter"
+
 export const compactSheetQuery = "(max-width: 899px)"
 const dragIntentThreshold = 8
 const velocityThreshold = 0.35
@@ -89,6 +91,7 @@ export function useFoodMapSheetMotion({
   selectedId,
 }: SheetMotionProperties) {
   const stackRef = useRef<HTMLDivElement>(null)
+  const cardsRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const activeDrag = useRef<SheetDrag | undefined>(undefined)
   const committedOffset = useRef(0)
@@ -109,6 +112,24 @@ export function useFoodMapSheetMotion({
     }
     return changed
   }, [expanded, selectedId])
+
+  /** What the collapsed sheet hides of the map, wherever its animation currently is. */
+  const readCover = (): MapCover | undefined => {
+    const cards = cardsRef.current
+    // Below the dock, and where the panel starts while the slot is empty.
+    const consentSlot = cards?.lastElementChild
+    if (
+      !(cards && consentSlot instanceof HTMLElement) ||
+      !window.matchMedia(compactSheetQuery).matches
+    )
+      return undefined
+    measure()
+    // Layout offsets leave out the transform that is still running.
+    return {
+      clearTop: cards.offsetTop + committedOffset.current,
+      top: consentSlot.offsetTop + committedOffset.current,
+    }
+  }
 
   const restoreCommittedStop = useCallback((): void => {
     const drag = activeDrag.current
@@ -227,7 +248,9 @@ export function useFoodMapSheetMotion({
   }
 
   return {
+    cardsRef,
     panelRef,
+    readCover,
     stackRef,
     toggleProps: {
       onClick,

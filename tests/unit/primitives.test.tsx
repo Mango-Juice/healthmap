@@ -14,7 +14,7 @@ describe("health map primitives", () => {
 
     // Then
     expect(markup).toContain('aria-busy="true"')
-    expect(markup).toContain("disabled")
+    expect(markup).toContain('aria-disabled="true"')
     expect(markup).toContain("길찾기")
   })
 

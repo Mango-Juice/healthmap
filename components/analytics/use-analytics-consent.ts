@@ -30,5 +30,5 @@ export function useAnalyticsConsent(onOptIn: () => void) {
     return succeeded
   }
 
-  return { consent, ready, error, save }
+  return { consent, unanswered: ready && consent === null, ready, error, save }
 }

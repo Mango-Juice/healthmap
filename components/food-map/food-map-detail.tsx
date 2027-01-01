@@ -25,12 +25,14 @@ import { FoodMapMenuList } from "./food-map-menu-list"
 
 type Properties = {
   readonly expanded: boolean
+  /** Whether a search word or a menu category narrowed the results. */
+  readonly filtered: boolean
   readonly onClose: () => void
   readonly result: DiscoveryPlaceResultDto
   readonly titleRef: RefObject<HTMLHeadingElement | null>
 }
 
-export function FoodMapDetail({ expanded, onClose, result, titleRef }: Properties) {
+export function FoodMapDetail({ expanded, filtered, onClose, result, titleRef }: Properties) {
   const { place } = result
   const [detail, setDetail] = useState<DiscoveryDetailResponse | "loading" | "failed">("loading")
   const [detailAttempt, setDetailAttempt] = useState(0)
@@ -104,13 +106,20 @@ export function FoodMapDetail({ expanded, onClose, result, titleRef }: Propertie
             {image ? <PlacePhoto image={image} /> : null}
             {storeOnly ? null : (
               <>
-                <FoodMapMenuList menus={matchingMenus} title="조건에 맞는 메뉴" />
+                <FoodMapMenuList
+                  menus={matchingMenus}
+                  title={filtered ? "조건에 맞는 메뉴" : "메뉴"}
+                />
                 <FoodMapMenuList menus={otherMenus} title="함께 살펴볼 메뉴" />
               </>
             )}
           </div>
           <div className={styles["detailMore"]}>
-            <p className={styles["mapProvider"]}>장소 정보와 길찾기는 네이버 지도로 연결돼요.</p>
+            <p className={styles["mapProvider"]}>
+              {place.officialStoreUrl
+                ? "장소 정보는 서브웨이 공식 사이트, 길찾기는 네이버 지도로 연결돼요."
+                : "장소 정보와 길찾기는 네이버 지도로 연결돼요."}
+            </p>
             {place.phone ? (
               <a className={styles["phoneAction"]} href={`tel:${place.phone}`}>
                 <span>전화하기</span>

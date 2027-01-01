@@ -61,7 +61,7 @@
   text-align: center;
 }
 
-.empty span {
+.empty > span {
   color: var(--hm-ink-muted);
 }
 
