@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { recordAnalyticsTransport } from "./analytics-transport"
 import { expect, firstVisitTest as test } from "./map-test"
-import { openMap, placeCards, resultCount, search } from "./places-support"
+import { expandResults, openMap, placeCards, resultCount, search } from "./places-support"
 
 const RAINBOW = "무지개 한그릇 연구소"
 
@@ -32,7 +32,7 @@ const reload = async (page: Page) => {
 
 const searchForOnePlace = async (page: Page) => {
   await search(page).fill(RAINBOW)
-  await expect(resultCount(page)).toHaveText("1곳 중 1곳")
+  await expect(resultCount(page)).toHaveText("1곳")
 }
 
 for (const width of [375, 1280]) {
@@ -76,6 +76,44 @@ for (const width of [375, 1280]) {
     await expect(toggle).not.toBeChecked()
     expect(transport.events).toHaveLength(sentBeforeOptOut)
     transport.expectPrivate()
+  })
+}
+
+for (const width of [320, 390]) {
+  test(`the unanswered banner leaves the sheet usable at ${width}px`, async ({ page }) => {
+    const transport = await recordAnalyticsTransport(page)
+    const { banner } = consentControls(page)
+    await openMap(page, { width, height: 844 })
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    const handle = page.getByTestId("food-map-drawer-handle")
+    const [bannerBox, handleBox] = [await banner.boundingBox(), await handle.boundingBox()]
+    if (!bannerBox || !handleBox) throw new Error("The banner or the sheet is missing")
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(handleBox.y)
+
+    await expandResults(page).click()
+    await placeCards(page).first().click()
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    // Playwright refuses a click that something else would receive.
+    await page.getByRole("link", { name: /길찾기$/u }).click({ trial: true })
+    await page.getByRole("button", { name: "메뉴 펼치기", exact: true }).click()
+    expect(transport.rawRequests).toHaveLength(0)
+  })
+}
+
+for (const viewport of [
+  { width: 844, height: 390 },
+  { width: 640, height: 400 },
+]) {
+  test(`a short ${viewport.width}x${viewport.height} window still shows the whole question`, async ({
+    page,
+  }) => {
+    await recordAnalyticsTransport(page)
+    const { banner, choose } = consentControls(page)
+    await openMap(page, viewport)
+    for (const name of ["자세히", "거부", "허용"])
+      await expect(banner.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await choose("거부")
+    await expect(banner).toHaveCount(0)
   })
 }
 

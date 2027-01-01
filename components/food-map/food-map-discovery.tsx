@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { captureProductAnalytics, getProductAnalyticsOptOut } from "../../lib/analytics/browser"
 import { type DiscoveryFilter, markerIconForMenus } from "../../lib/discovery/menu-selection"
 import { AnalyticsSettings } from "../analytics/analytics-settings"
+import { useAnalyticsConsent } from "../analytics/use-analytics-consent"
 import { ApplicationMasthead } from "../ui/application-masthead"
 import { Icon } from "../ui/health-map-icons"
 import { FoodMapAreaRecovery } from "./food-map-area-recovery"
@@ -21,11 +22,14 @@ import { useAreaRecovery } from "./use-area-recovery"
 import { useFoodMapGesture } from "./use-food-map-gesture"
 import { useFoodMapLocation } from "./use-food-map-location"
 import { useFoodMapQuery } from "./use-food-map-query"
-import { useFoodMapSheetMotion } from "./use-food-map-sheet-motion"
+import { compactSheetQuery, useFoodMapSheetMotion } from "./use-food-map-sheet-motion"
 import { useFoodMapViewport } from "./use-food-map-viewport"
 import { useMediaQuery } from "./use-media-query"
 import { useNaverMapAdapter } from "./use-naver-map-adapter"
 import { usePlaceSelection } from "./use-place-selection"
+
+/** A shorter window has no room for the consent card above the sheet, so there it floats. */
+const consentAboveSheetQuery = `${compactSheetQuery} and (min-height: 560px)`
 
 /** Shown only after the visitor asked for their location. */
 const LOCATION_NOTICES = {
@@ -40,6 +44,8 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
   const [query, setQuery] = useState("")
   const [trayExpanded, setTrayExpanded] = useState(false)
   const [locationAsked, setLocationAsked] = useState(false)
+  const [consentSlot, setConsentSlot] = useState<HTMLDivElement | null>(null)
+  const consentAboveSheet = useMediaQuery(consentAboveSheetQuery)
   const compactMarkers = useMediaQuery("(max-width: 767px)")
   const resultsScroll = useRef<HTMLElement>(null)
   const locateButton = useRef<HTMLButtonElement>(null)
@@ -51,6 +57,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
     captureProductAnalytics({ event: "map_viewed", properties: { source: "direct" } })
   }, [])
   useEffect(captureMapView, [captureMapView])
+  const consent = useAnalyticsConsent(captureMapView)
 
   const location = useFoodMapLocation()
   const viewport = useFoodMapViewport(location.point)
@@ -163,7 +170,10 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
       <ApplicationMasthead
         action={
           <>
-            <AnalyticsSettings onOptIn={captureMapView} />
+            <AnalyticsSettings
+              bannerSlot={consentAboveSheet ? consentSlot : null}
+              preference={consent}
+            />
             <Link className={styles["suggestAction"]} href="/suggest">
               <Icon name="plus" />
               <span>제안하기</span>
@@ -191,6 +201,7 @@ export function FoodMap({ clientId }: { readonly clientId: string | undefined })
             outsideCount={empty ? catalog.regions?.total : undefined}
             onOutside={recovery.showOutsideResults}
           />
+          <div className={styles["consentSlot"]} ref={setConsentSlot} />
           <section
             ref={sheet.panelRef}
             aria-label="건강식 검색 결과"

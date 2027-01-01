@@ -15,7 +15,8 @@
   min-inline-size: 0;
 }
 
-.panelStack {
+.panelStack,
+.consentSlot {
   display: contents;
 }
 
@@ -123,9 +124,18 @@
     transition: none;
   }
 
+  .consentSlot {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
   .panel {
     block-size: min(var(--hm-food-map-sheet-expanded), calc(100% - var(--hm-space-6)));
-    flex: 0 0 auto;
+    min-block-size: min(var(--hm-food-map-place-preview), 42dvb);
+    /* Gives way to the consent card. */
+    flex: 0 999 auto;
     border: var(--hm-border-width) solid var(--hm-border);
     border-radius: var(--hm-radius-panel);
     box-shadow: var(--hm-shadow-detail);
